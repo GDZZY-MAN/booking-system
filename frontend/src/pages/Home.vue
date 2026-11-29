@@ -370,13 +370,32 @@ import SiteHeader from '../components/SiteHeader.vue'
   .portal-emblem { width: 55px; height: 55px; border-radius: 15px; }
   .campus-portal h2 { font-size: 28px; }
 }
-@media (max-width: 650px) {
-  .campus-portals { grid-template-columns: minmax(0, 1fr); gap: 25px; }
-  .portal-surface { min-height: 310px; padding: 24px; }
-  .portal-art { height: 102px; }
-  .portal-graphic { right: 0; scale: 1; }
+@media (max-width: 760px) {
+  .campus-welcome { padding-block: 24px 20px; }
+  .campus-welcome h1 { font-size: 36px; margin-bottom: 14px; }
+  .campus-welcome > p:last-child { font-size: 14px; margin-bottom: 0; max-width: 24em; }
+  .campus-portals { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .portal-surface { min-height: 172px; padding: 22px; }
+  .portal-art { position: absolute; right: 18px; top: 20px; width: 58px; height: 58px; }
+  .portal-emblem { width: 50px; height: 50px; border-radius: 16px; }
+  .portal-emblem svg { width: 30px; height: 30px; }
+  .portal-graphic { display: none; }
+  .campus-portal { border-radius: 24px; }
+  .campus-portal h2 { font-size: 26px; margin: 0 70px 12px 0; }
+  .campus-portal p { font-size: 13px; line-height: 1.7; max-width: 80%; margin-bottom: 14px; }
+  .portal-action { margin-top: auto; padding-top: 12px; font-size: 13px; }
+  .campus-guidance { margin-block: 22px; font-size: 12px; }
+  .campus-portal:active .portal-surface { transform: scale(.975); }
+  .campus-portal:active .portal-arrow { transform: translate(3px, -3px); }
+}
+@media (max-width: 760px) and (prefers-reduced-motion: no-preference) {
+  .campus-portal { animation: portal-arrive .4s ease-out both; }
+  .portal-service { animation-delay: .06s; }
+  .portal-agenda { animation-delay: .12s; }
+  @keyframes portal-arrive { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 }
 @media (prefers-reduced-motion: reduce) {
   .campus-portal::before, .campus-portal::after, .portal-surface, .portal-emblem, .portal-arrow { transition: none; }
+  .campus-portal:active .portal-surface, .campus-portal:active .portal-arrow { transform: none; }
 }
 </style>

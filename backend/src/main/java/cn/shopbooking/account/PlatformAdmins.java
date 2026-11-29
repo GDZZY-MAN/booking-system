@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class PlatformAdmins implements ApplicationRunner {
+    private record Login(String passwordHash, boolean enabled, long authVersion) {}
     private final JdbcClient db;
     private final PasswordEncoder encoder;
     private final String username;
@@ -34,10 +35,11 @@ public class PlatformAdmins implements ApplicationRunner {
     public Accounts.Viewer login(Accounts.Credentials input) {
         String account = Accounts.username(input.username());
         String secret = Inputs.password(input.password());
-        var hash = db.sql("select password_hash from platform_admin where username = ?").param(account).query(String.class).optional();
-        if (!encoder.matches(secret, hash.orElse(dummyHash)) || hash.isEmpty()) {
+        var row = db.sql("select password_hash, enabled, auth_version from platform_admin where username = ?").param(account).query(Login.class).optional();
+        if (!encoder.matches(secret, row.map(Login::passwordHash).orElse(dummyHash)) || row.isEmpty()) {
             throw new ApiException(401, "INVALID_CREDENTIALS", "管理员账号或密码有误。");
         }
-        return new Accounts.Viewer(0, null, account, "ADMIN");
+        AccountManagement.requireEnabled(row.get().enabled());
+        return new Accounts.Viewer(0, null, account, "ADMIN", null, row.get().authVersion());
     }
 }

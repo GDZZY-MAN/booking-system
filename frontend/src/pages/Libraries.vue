@@ -5,6 +5,8 @@ import type { Venue } from '../library'
 import SiteHeader from '../components/SiteHeader.vue'
 import { spaceTypes, quietLevels } from '../campus'
 import { minutesLabel } from '../library'
+import { useMobile } from '../mobile'
+const mobile = useMobile()
 const venues = ref<Venue[]>([])
 const loading = ref(true)
 const error = ref('')
@@ -24,11 +26,13 @@ void load()
 </script>
 <template>
   <SiteHeader show-home />
-  <main id="main" class="content-width page-space">
+  <main id="main" class="content-width page-space directory-page">
     <div class="campus-page-heading"><p class="campus-eyebrow">给专注一个合适的位置</p><h1>找座位</h1><p class="muted">图书馆、自习室、研讨间。先了解空间和使用规则，再选时段、楼层与座位。</p></div>
-    <div class="discovery-filters panel"><label>查找空间<input v-model="query" type="search" placeholder="搜索空间名称、介绍或地点" /></label>
+    <div class="discovery-filters panel"><label class="directory-search">查找空间<input v-model="query" type="search" placeholder="搜索空间名称、介绍或地点" /></label>
+      <details class="directory-more" :open="!mobile"><summary class="mobile-only directory-filter-toggle">筛选空间 <span>{{ [!!kind, power, windowSeat].filter(Boolean).length || '不限' }} · 展开⌄</span></summary><div class="directory-extra">
       <label>空间类型<select v-model="kind"><option value="">全部空间</option><option v-for="(label, key) in spaceTypes" :key="key" :value="key">{{ label }}</option></select></label>
-      <div class="discovery-preferences"><label class="check"><input v-model="power" type="checkbox" /> 场馆有插座</label><label class="check"><input v-model="windowSeat" type="checkbox" /> 场馆有靠窗座位</label></div></div>
+      <div class="discovery-preferences"><label class="check"><input v-model="power" type="checkbox" /> 场馆有插座</label><label class="check"><input v-model="windowSeat" type="checkbox" /> 场馆有靠窗座位</label></div>
+      </div></details></div>
     <p v-if="!loading && !error && venues.length" class="muted" role="status">找到 {{ filtered.length }} / {{ venues.length }} 处空间。这里筛选场馆设施，未勾选表示不限。进入场馆选择时段后，可筛选具体座位。</p>
     <p v-if="loading" role="status">正在查找开放的场所…</p>
     <p v-else-if="error" class="notice error" role="alert">{{ error }} <button class="text-button" @click="load">重试</button></p>

@@ -3,6 +3,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import App from './App.vue'
 import { discardUnrelatedDraft } from './bookingDraft'
 import './style.css'
+import './mobile.css'
 
 declare module 'vue-router' {
   interface RouteMeta {

@@ -7,14 +7,16 @@ import WorkspaceNav from '../components/WorkspaceNav.vue'
 import Merchants from './admin/Merchants.vue'
 import Overview from './admin/Overview.vue'
 import Venues from './admin/Venues.vue'
+import Accounts from './admin/Accounts.vue'
 const route = useRoute(), router = useRouter()
 const viewer = ref<Viewer>(), error = ref('')
 const sections = [
   { id: 'overview', label: '运营总览', to: '/admin' },
   { id: 'merchants', label: '商家审核与管理', to: '/admin?tab=merchants' },
   { id: 'venues', label: '校园空间管理', to: '/admin?tab=venues' },
+  { id: 'accounts', label: '账号管理', to: '/admin?tab=accounts' },
 ]
-const tab = computed(() => ['merchants', 'venues'].includes(String(route.query.tab)) ? String(route.query.tab) : 'overview')
+const tab = computed(() => ['merchants', 'venues', 'accounts'].includes(String(route.query.tab)) ? String(route.query.tab) : 'overview')
 const groups = computed(() => [{ title: '平台运营', items: sections.map(item => ({ ...item, active: tab.value === item.id })) }])
 async function load() {
   error.value = ''
@@ -37,7 +39,7 @@ void load()
       <WorkspaceNav :groups="groups" />
       <div class="workspace-content">
         <div class="workspace-intro"><h1>{{ sections.find(item => item.id === tab)?.label }}</h1></div>
-        <Merchants v-if="tab === 'merchants'" /><Venues v-else-if="tab === 'venues'" /><Overview v-else />
+        <Merchants v-if="tab === 'merchants'" /><Venues v-else-if="tab === 'venues'" /><Accounts v-else-if="tab === 'accounts'" :username="viewer.username" /><Overview v-else />
       </div>
     </div>
     <p v-else-if="!error" role="status">正在打开平台管理…</p>

@@ -8,10 +8,14 @@ import { reservationStatus, type Seat, type SeatReservation, type Venue } from '
 import SiteHeader from '../components/SiteHeader.vue'
 import SeatMap from '../components/SeatMap.vue'
 import GdouReference from '../components/GdouReference.vue'
+import MobileSteps from '../components/MobileSteps.vue'
+import MobileBookingBar from '../components/MobileBookingBar.vue'
+import { useBookingSteps } from '../mobile'
 
 const props = defineProps<{ slug: string }>()
 const route = useRoute()
 const router = useRouter()
+const { mobile, step, back } = useBookingSteps()
 const path = '/public/libraries/' + encodeURIComponent(props.slug)
 const venue = ref<Venue>()
 const viewer = ref<Viewer>()
@@ -36,8 +40,7 @@ const actionError = ref('')
 let slotVersion = 0
 let seatVersion = 0
 let retry: { data: string; key: string } | undefined
-watch(area, () => { selected.value = 0 })
-watch([power, windowSeat], () => { selected.value = 0 })
+watch(displayedSeats, rows => { if (!rows.some(seat => seat.id === selected.value && seat.available)) selected.value = 0 })
 
 const chosenSeat = computed(() => seats.value.find(row => row.id === selected.value))
 const chosenSlot = computed(() => slots.value.find(slot => slot.startsAt === start.value))
@@ -57,6 +60,7 @@ async function load() {
       if (slots.value.some(row => row.startsAt === draft.startsAt)) {
         start.value = draft.startsAt
         await loadSeats()
+        step.value = 2
         if (seats.value.some(row => row.id === draft.seatId && row.available)) selected.value = draft.seatId!
       }
       if ((draft.startsAt && !chosenSlot.value) || (draft.seatId && !selected.value)) {
@@ -68,6 +72,7 @@ async function load() {
   finally { loading.value = false }
 }
 async function loadSlots() {
+  step.value = 1
   const version = ++slotVersion
   ++seatVersion
   start.value = ''
@@ -78,6 +83,11 @@ async function loadSlots() {
   loadingSlots.value = true
   slotsError.value = ''
   seatsError.value = ''
+  if (!date.value || date.value < today() || date.value > today(6)) {
+    loadingSlots.value = false
+    slotsError.value = '请选择未来 7 天内的预约日期。'
+    return
+  }
   try {
     const result = await api<Slot[]>(path + '/slots?date=' + date.value)
     if (version === slotVersion) slots.value = result
@@ -100,6 +110,7 @@ async function loadSeats() {
 }
 async function submit() {
   if (!selected.value || submitting.value) return
+  if (viewer.value?.role !== 'READER') { login(); return }
   submitting.value = true
   actionError.value = ''
   const input = { seatId: selected.value, startsAt: start.value }
@@ -120,17 +131,19 @@ void load()
 </script>
 
 <template>
-  <SiteHeader :reader-login="login" />
-  <main id="main" class="content-width page-space">
+  <SiteHeader :reader-login="login" :before-back="receipt ? undefined : back" />
+  <main id="main" class="content-width page-space booking-page" :data-step="step" :class="{ 'booking-complete': receipt }">
     <div class="page-breadcrumb"><RouterLink to="/libraries">所有预约场所</RouterLink></div>
     <p v-if="loading" role="status">正在加载预约场所…</p>
     <p v-else-if="error" class="notice error" role="alert">{{ error }} <button class="text-button" @click="load">重试</button></p>
     <template v-else-if="venue">
-      <img v-if="venue.cover" class="venue-cover detail-cover" :src="venue.cover" alt="" />
-      <div class="library-heading"><p class="section-label">座位预约</p><h1>{{ venue.name }}</h1><p class="preserve-lines muted">{{ venue.description }}</p></div>
-      <div class="discovery-facts"><span>{{ spaceTypes[venue.spaceType] }}</span><span>{{ quietLevels[venue.quietLevel] }}</span><span>{{ venue.address || '地点由管理员补充' }}</span><span>{{ venue.floors ? venue.floors + ' 楼' : '楼层待补充' }}</span></div>
+      <img v-if="venue.cover" class="venue-cover detail-cover" :class="{ 'booking-first-step': !receipt }" :src="venue.cover" alt="" />
+      <div class="library-heading"><p class="section-label">{{ spaceTypes[venue.spaceType] }} · {{ quietLevels[venue.quietLevel] }}</p><h1>{{ venue.name }}</h1><p class="preserve-lines muted desktop-only">{{ venue.description }}</p></div>
+      <div class="discovery-facts" :class="{ 'booking-first-step': !receipt }"><span>{{ venue.address || '地点由管理员补充' }}</span><span>{{ venue.floors ? venue.floors + ' 楼' : '楼层待补充' }}</span></div>
+      <details class="mobile-only compact-details booking-about booking-first-step"><summary>空间介绍</summary><p class="preserve-lines">{{ venue.description || '请按预约时段使用座位。' }}</p></details>
       <GdouReference v-if="slug === 'gdou-huguang-demo'" />
       <section v-if="receipt" class="panel narrow">
+        <span class="receipt-icon" aria-hidden="true">✓</span>
         <h2>{{ reservationStatus[receipt.status] }}</h2><p>{{ receipt.area }} · {{ receipt.seatLabel }}</p>
         <p>{{ dayOf(receipt.startsAt) }} · {{ timeRange(receipt) }}（北京时间）</p>
         <p v-if="receipt.status === 'RESERVED'">预约成功，按预约时段使用座位即可，无需签到。</p>
@@ -139,8 +152,10 @@ void load()
       </section>
       <div v-else class="library-layout">
         <section class="panel">
-          <h2>选择时间和座位</h2>
+          <h2 class="desktop-only">选择时间和座位</h2>
+          <MobileSteps :step="step" :labels="['日期与时段', '选座与确认']" :ready="!!chosenSlot && !loadingSlots && !loadingSeats" @change="step = $event" />
           <fieldset class="form-stack" :disabled="submitting">
+            <div class="form-stack booking-first-step">
             <label>预约日期<input v-model="date" type="date" required :min="today()" :max="today(6)" @change="loadSlots" /></label>
             <p v-if="loadingSlots" role="status">正在加载时段…</p>
             <p v-else-if="slotsError" class="notice error" role="alert">{{ slotsError }} <button class="text-button" @click="loadSlots">重试</button></p>
@@ -149,19 +164,28 @@ void load()
               <select v-model="start" @change="loadSeats"><option value="" disabled>请选择时段</option>
                 <option v-for="slot in slots" :key="slot.startsAt" :value="slot.startsAt">{{ timeRange(slot) }}</option></select>
             </label>
+            </div>
+            <div class="mobile-only booking-time-summary booking-second-step">
+              <p>{{ date }}<br /><strong v-if="chosenSlot">{{ timeRange(chosenSlot) }} · 北京时间</strong></p>
+              <button class="text-button" type="button" @click="step = 1">更改时间</button>
+            </div>
+            <div class="form-stack booking-second-step">
             <p v-if="loadingSeats" role="status">正在查询座位…</p>
             <p v-else-if="seatsError" class="notice error" role="alert">{{ seatsError }} <button class="text-button" @click="loadSeats">重试</button></p>
             <template v-else-if="start && !loadingSeats">
               <p v-if="!seats.length" class="notice">暂时没有开放的座位。</p>
               <template v-else>
-                <label>楼层 / 区域<select v-model="area"><option value="">全部区域</option>
+                <details class="seat-filters" :open="!mobile"><summary class="mobile-only directory-filter-toggle">筛选座位 <span>{{ [area, power && '有插座', windowSeat && '靠窗'].filter(Boolean).join(' · ') || '全部座位' }}⌄</span></summary><div class="form-stack directory-extra">
+                <label>区域<select v-model="area"><option value="">全部区域</option>
                   <option v-for="zone in [...new Set(seats.map(seat => seat.area))]" :key="zone">{{ zone }}</option></select></label>
                 <div class="discovery-preferences"><label class="check"><input v-model="power" type="checkbox" /> 只看有插座</label><label class="check"><input v-model="windowSeat" type="checkbox" /> 只看靠窗</label></div>
+                </div></details>
                 <p v-if="!displayedSeats.length" class="notice">这个时段没有符合偏好的座位，试试取消筛选。</p>
-                <SeatMap v-else :seats="displayedSeats" :selected="selected"
+                <SeatMap v-if="seats.length" :seats="seats" :visible-ids="displayedSeats.map(seat => seat.id)" :selected="selected"
                   :disabled="submitting" @select="selected = $event" />
               </template>
             </template>
+            </div>
           </fieldset>
         </section>
         <aside class="panel">
@@ -174,16 +198,21 @@ void load()
           <section v-if="chosenSeat && chosenSlot" class="booking-summary" aria-live="polite"><h3>确认预约信息</h3>
             <strong>{{ venue.name }} · {{ chosenSeat.label }}</strong><p>{{ chosenSeat.area }} · {{ date }} · {{ timeRange(chosenSlot) }}</p>
           </section>
-          <p v-if="actionError" class="notice error" role="alert">{{ actionError }}</p>
-          <template v-if="viewer?.role === 'READER'">
+          <p v-if="actionError" class="notice error desktop-only" role="alert">{{ actionError }}</p>
+          <div class="desktop-only desktop-booking-action" v-if="viewer?.role === 'READER'">
             <p>读者 {{ viewer.username }}</p><button class="button button-dark" :disabled="!selected || submitting" @click="submit">{{ submitting ? '正在预约…' : '确认选座' }}</button>
-          </template>
-          <template v-else>
+          </div>
+          <div class="desktop-only desktop-booking-action" v-else>
             <p class="muted">登录校园账号后可以预约座位。</p>
             <button type="button" class="button button-dark" @click="login">{{ selected ? '登录后确认选座' : '校园账号登录' }}</button>
-          </template>
+          </div>
         </aside>
       </div>
+      <MobileBookingBar v-if="!receipt" :title="step === 1 ? chosenSlot ? date : '先选择预约时间' : chosenSeat ? chosenSeat.label + ' · ' + chosenSeat.area : '请选择一个可预约座位'"
+        :detail="chosenSlot ? timeRange(chosenSlot) + '（北京时间）' : '选择日期和时段后继续选座'"
+        :label="step === 1 ? '下一步 · 选座' : viewer?.role === 'READER' ? '确认选座' : '登录后预约'"
+        :disabled="step === 1 ? !chosenSlot || loadingSlots || loadingSeats : !selected || loadingSeats"
+        :busy="submitting" :error="actionError" @action="step === 1 ? step = 2 : submit()" />
     </template>
   </main>
 </template>

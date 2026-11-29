@@ -13,6 +13,7 @@ import org.springframework.security.web.context.HttpSessionSecurityContextReposi
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.authorization.AuthorizationDecision;
 import cn.shopbooking.shop.ShopService;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 
 @Configuration
 public class SecurityConfig {
@@ -25,7 +26,9 @@ public class SecurityConfig {
     }
 
     @Bean
-    SecurityFilterChain security(HttpSecurity http, HttpSessionSecurityContextRepository repository, ShopService shops) throws Exception {
+    SecurityFilterChain security(HttpSecurity http, HttpSessionSecurityContextRepository repository, ShopService shops,
+                                AccountManagement accounts) throws Exception {
+        http.addFilterBefore(new AccountSessionFilter(accounts), AuthorizationFilter.class);
         http.securityContext(context -> context.securityContextRepository(repository))
                 .csrf(csrf -> csrf.csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()))
                 .requestCache(cache -> cache.disable())

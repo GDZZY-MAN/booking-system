@@ -2,7 +2,9 @@
 import { useRoute, useRouter } from 'vue-router'
 const route = useRoute()
 const router = useRouter()
+const props = defineProps<{ beforeBack?: () => boolean }>()
 function goBack() {
+  if (props.beforeBack?.()) return
   const previous = router.options.history.state.back
   if (typeof previous === 'string' && previous.startsWith('/') && !previous.startsWith('//')) {
     router.back()

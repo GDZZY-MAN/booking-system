@@ -29,5 +29,8 @@ export interface SeatReservation extends Slot {
 export const reservationStatus = {
   RESERVED: '已预约', ACTIVE: '预约时段内', COMPLETED: '已结束', CANCELLED: '已取消',
 }
+export function currentReservation(reservations: SeatReservation[]) {
+  return reservations.find(row => ['RESERVED', 'ACTIVE'].includes(row.status) && Date.parse(row.endsAt) > Date.now())
+}
 export const minutesLabel = (minute: number) =>
   String(Math.floor(minute / 60)).padStart(2, '0') + ':' + String(minute % 60).padStart(2, '0')

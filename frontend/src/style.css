@@ -297,7 +297,8 @@ label small { font-weight: 400; line-height: 1.5; }
 .map-key.selected { background: var(--accent); }
 .map-key.occupied { background: #677887; border-color: #415361; }
 .map-scroll { overflow: auto; max-height: 620px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 17px; }
-.map-building { padding: 0 18px; border: 6px solid #a8bed2; border-radius: 6px; background: var(--field); margin: 0 auto; }
+.map-building { --map-row-height: var(--map-desktop-row-height); width: var(--map-width); padding: 0 18px; border: 6px solid #a8bed2; border-radius: 6px; background: var(--field); margin: 0 auto; }
+.map-mobile-hint { display: none; }
 .map-window { border-bottom: 4px double #94c7ed; margin: -6px 12px 0; padding: 10px 0; color: var(--muted); font-size: 11px; letter-spacing: .1em; text-align: center; }
 .map-room-label { margin: 14px 0; font-size: 13px; color: var(--muted); }
 .map-seat-layout { display: grid; gap: 12px; padding-bottom: 20px; }

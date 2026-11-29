@@ -10,3 +10,4 @@ backups/
 .idea/
 output/
 分享副本/
+.deploy.lock

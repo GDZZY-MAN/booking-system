@@ -24,12 +24,15 @@ public class AuthController {
     private final Accounts accounts;
     private final Readers readers;
     private final PlatformAdmins admins;
+    private final AccountManagement management;
     private final HttpSessionSecurityContextRepository repository;
 
-    public AuthController(Accounts accounts, Readers readers, PlatformAdmins admins, HttpSessionSecurityContextRepository repository) {
+    public AuthController(Accounts accounts, Readers readers, PlatformAdmins admins, HttpSessionSecurityContextRepository repository,
+                          AccountManagement management) {
         this.accounts = accounts;
         this.readers = readers;
         this.admins = admins;
+        this.management = management;
         this.repository = repository;
     }
 
@@ -74,6 +77,7 @@ public class AuthController {
     }
 
     private Viewer signIn(Viewer viewer, HttpServletRequest request, HttpServletResponse response) {
+        if (!management.valid(viewer)) throw new cn.shopbooking.web.ApiException(401, "ACCOUNT_SESSION_EXPIRED", "账号状态或密码已变更，请重新登录。");
         if (request.getSession(false) != null) {
             request.changeSessionId();
         }

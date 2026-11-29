@@ -81,6 +81,7 @@ class SeatReservationsTest {
     @Autowired cn.shopbooking.shop.Campus campus;
     @Autowired cn.shopbooking.shop.PlatformOperations platform;
     @Autowired cn.shopbooking.account.PlatformAdmins admins;
+    @Autowired cn.shopbooking.account.AccountManagement accountManagement;
     @Autowired org.springframework.web.context.WebApplicationContext webContext;
     @Autowired org.springframework.security.web.FilterChainProxy springSecurityFilterChain;
 
@@ -575,12 +576,19 @@ class SeatReservationsTest {
         social.preferences(b, new cn.shopbooking.social.ReaderSocial.Preferences("稍后聊", false));
         assertEquals("CHAT_DISABLED", assertThrows(ApiException.class, () -> social.invite(a, "future-social", targetB)).code());
         var chatC = social.invite(a, "future-social", targetC);
+        assertEquals("future-social", chatC.venueSlug());
+        assertEquals("提前交流测试馆", chatC.venueName());
+        assertEquals(chatC.id(), social.invite(a, "future-social", targetC).id());
+        var pendingTarget = social.present(a, "future-social").stream().filter(row -> bookingC.id().equals(row.reservationId())).findFirst().orElseThrow();
+        assertEquals(chatC.id(), pendingTarget.chatId());
+        assertEquals("PENDING", pendingTarget.chatStatus());
         assertEquals("PENDING", social.chats(a).getFirst().status());
         assertTrue(social.chats(b).isEmpty());
         assertEquals(chatC.id(), social.chats(c).getFirst().id());
         var message = new cn.shopbooking.social.ReaderSocial.Send("明天一起学习吗？", UUID.randomUUID());
         assertThrows(ApiException.class, () -> social.send(a, chatC.id(), message));
         social.action(c, chatC.id(), "accept");
+        assertEquals("ACCEPTED", social.present(a, "future-social").stream().filter(row -> bookingC.id().equals(row.reservationId())).findFirst().orElseThrow().chatStatus());
         social.send(a, chatC.id(), message);
         assertEquals(1, social.messages(c, chatC.id()).size());
         assertThrows(ApiException.class, () -> social.messages(b, chatC.id()));
@@ -591,6 +599,18 @@ class SeatReservationsTest {
         social.action(b, chatB.id(), "accept");
         assertEquals("ACCEPTED", social.chats(a).stream().filter(chat -> chat.id().equals(chatB.id())).findFirst().orElseThrow().status());
         assertEquals("READER_CHANGED", assertThrows(ApiException.class, () -> social.invite(a, "future-social", targetB)).code());
+        var otherVenue = platform.createVenue(new cn.shopbooking.shop.PlatformOperations.NewVenue("其他图书馆", "future-other"));
+        libraries.saveSeat(otherVenue.id(), null, new Libraries.SeatInput("X1", "阅读区", false, true, true));
+        libraries.save(otherVenue.id(), new Libraries.Settings(true, 480, 1200, 60));
+        assertEquals("RESERVATION_REQUIRED", assertThrows(ApiException.class, () -> social.present(a, "future-other")).code());
+        assertEquals("RESERVATION_REQUIRED", assertThrows(ApiException.class, () -> social.invite(a, "future-other", targetC)).code());
+        admins.provision("social-account-admin", "test-pass42");
+        var manager = admins.login(new Accounts.Credentials("social-account-admin", "test-pass42"));
+        accountManagement.status(manager, "READER", "future-c", false);
+        assertTrue(social.present(a, "future-social").stream().noneMatch(row -> bookingC.id().equals(row.reservationId())));
+        assertEquals("CONTACT_UNAVAILABLE", assertThrows(ApiException.class, () -> social.send(a, chatC.id(),
+                new cn.shopbooking.social.ReaderSocial.Send("停用后不能继续联系", UUID.randomUUID()))).code());
+        assertEquals(1, social.messages(a, chatC.id()).size());
     }
 
     private int tryReserve(long reader, SeatReservations.Create input) {

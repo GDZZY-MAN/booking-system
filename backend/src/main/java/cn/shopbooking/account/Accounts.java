@@ -4,6 +4,7 @@ import cn.shopbooking.schedule.ScheduleService;
 import cn.shopbooking.shop.ShopService;
 import cn.shopbooking.web.ApiException;
 import cn.shopbooking.web.Inputs;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -21,7 +22,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class Accounts {
-    public record Viewer(long shopId, Long employeeId, String username, String role, Long readerId) {
+    public record Viewer(long shopId, Long employeeId, String username, String role, Long readerId,
+                         @JsonIgnore long authVersion) {
+        public Viewer(long shopId, Long employeeId, String username, String role, Long readerId) {
+            this(shopId, employeeId, username, role, readerId, 0);
+        }
         public Viewer(long shopId, Long employeeId, String username, String role) {
             this(shopId, employeeId, username, role, null);
         }
@@ -30,8 +35,9 @@ public class Accounts {
     public record Credentials(String username, String password) {}
     public record Accept(String token, String username, String password) {}
     public record Invite(String token, OffsetDateTime expiresAt) {}
-    private record LoginRow(long shopId, Long employeeId, String username, String role, String passwordHash) {
-        Viewer viewer() { return new Viewer(shopId, employeeId, username, role); }
+    private record LoginRow(long shopId, Long employeeId, String username, String role, String passwordHash,
+                            boolean enabled, long authVersion) {
+        Viewer viewer() { return new Viewer(shopId, employeeId, username, role, null, authVersion); }
     }
     private record InviteTarget(long shopId, long employeeId) {}
 
@@ -66,11 +72,12 @@ public class Accounts {
         String username = username(input.username());
         String password = Inputs.password(input.password());
         var row = db.sql("""
-                select shop_id, employee_id, username, role, password_hash from account where username = ?
+                select shop_id, employee_id, username, role, password_hash, enabled, auth_version from account where username = ?
                 """).param(username).query(LoginRow.class).optional();
         if (!encoder.matches(password, row.map(LoginRow::passwordHash).orElse(dummyHash)) || row.isEmpty()) {
             throw new ApiException(401, "INVALID_CREDENTIALS", "账号或密码有误。");
         }
+        AccountManagement.requireEnabled(row.get().enabled());
         if ("OWNER".equals(row.get().role()) && !shops.isMerchant(row.get().shopId())) {
             throw new ApiException(403, "VENUE_MANAGEMENT_MOVED", "场馆管理已迁移到平台后台，请使用平台管理员账号登录。");
         }

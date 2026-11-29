@@ -118,7 +118,7 @@ async function save() {
     <fieldset class="form-stack" :disabled="busy || props.disabled">
       <div class="batch-inputs">
         <label>楼层<select v-model="floor" aria-label="楼层"><option v-for="n in 20" :key="n" :value="n">{{ n }} 楼</option></select></label>
-        <label>区域名称<input v-model.trim="area" maxlength="50" required placeholder="例如 东区" /></label>
+        <label>区域名称（必填）<input v-model.trim="area" maxlength="50" required placeholder="例如 东区" /></label>
         <label>排数<input v-model.number="rowCount" type="number" min="1" max="20" required /></label>
         <label>每排座数<input v-model.number="colCount" type="number" min="1" max="12" required /></label>
         <label>座号前缀<input v-model.trim="prefix" maxlength="28" /></label>
@@ -145,6 +145,7 @@ async function save() {
       </div>
       <p v-if="!validFirst || !validSize" class="notice error">请检查起始编号和排座尺寸（最多 20 排、每排 12 座）。</p>
       <p v-if="conflicts.length" class="notice error" role="alert">有 {{ conflicts.length }} 个格子需要调整。第 {{ conflicts[0].row }} 排第 {{ conflicts[0].col }} 列：{{ conflicts[0].conflict }}。</p>
+      <p v-if="startCell && !area.trim()" class="notice" role="status">请先填写区域名称，才能保存预览中的座位。</p>
       <div class="actions"><button class="button button-dark" :disabled="!canSave">保存这 {{ seatsToAdd.length }} 个座位</button>
         <button v-if="startCell" type="button" class="button button-small" @click="clearLayout">清空预览</button></div>
     </fieldset>

@@ -5,6 +5,9 @@ import { ApiError, api, dayOf, message, newRequestKey, timeOf, workspaceFor, typ
 import { chatStatus, reminders, type Chat, type ChatMessage, type Preferences, type QuietNotice, type SentNotice } from '../social'
 import SiteHeader from '../components/SiteHeader.vue'
 import { syncInbox, unreadMessages as unread } from '../readerInbox'
+import { useMobile } from '../mobile'
+import { currentReservation, type SeatReservation } from '../library'
+const mobile = useMobile()
 const root = '/reader/social'
 const route = useRoute()
 const router = useRouter()
@@ -16,8 +19,9 @@ const preferences = ref<Preferences>({ nickname: '同馆读者', chatEnabled: tr
 const selected = ref(typeof route.query.chat === 'string' ? route.query.chat : '')
 const messageTab = ref<'chats' | 'reminders'>('chats')
 const draft = ref('')
-const wechat = ref('')
-const share = ref(false)
+const reservation = ref<SeatReservation>()
+const startingChat = ref(false)
+const entryNotice = ref('')
 const busy = ref(false)
 const loading = ref(true)
 const error = ref('')
@@ -61,6 +65,7 @@ async function start() {
     const viewer = await api<Viewer>('/auth/me')
     if (viewer.role !== 'READER') { await router.replace(workspaceFor(viewer.role)); return }
     preferences.value = await api<Preferences>(root + '/preferences')
+    reservation.value = currentReservation(await api<SeatReservation[]>('/reader/reservations'))
     await refresh()
   } catch (issue) {
     if (issue instanceof ApiError && issue.status === 401) await router.replace('/reader/login')
@@ -78,8 +83,6 @@ async function open(chat: Pick<Chat, 'id'>) {
   selected.value = chat.id
   messages.value = []
   draft.value = ''
-  share.value = false
-  wechat.value = ''
   chatError.value = ''
   await loadMessages()
 }
@@ -88,7 +91,7 @@ watch(() => route.query.chat, async id => {
     messageTab.value = 'chats'
     await open({ id })
     if (!active.value || active.value.status === 'PENDING') await refresh()
-  } else { selected.value = ''; messages.value = []; draft.value = ''; share.value = false; chatError.value = '' }
+  } else { selected.value = ''; messages.value = []; draft.value = ''; chatError.value = '' }
 })
 function selectChat(chat: Chat) {
   if (route.query.chat === chat.id) void open(chat)
@@ -97,6 +100,11 @@ function selectChat(chat: Chat) {
 function returnToChats() {
   const { chat, ...query } = route.query
   void router.replace({ query })
+}
+function backFromChat() {
+  if (!mobile.value || !selected.value) return false
+  returnToChats()
+  return true
 }
 async function perform(path: string, body?: unknown) {
   busy.value = true
@@ -116,10 +124,21 @@ async function savePreferences() {
   } catch (issue) { error.value = message(issue) }
   finally { busy.value = false }
 }
-async function send(shareWechat = false) {
+async function newChat() {
+  if (startingChat.value) return
+  startingChat.value = true
+  entryNotice.value = ''; error.value = ''
+  try {
+    reservation.value = currentReservation(await api<SeatReservation[]>('/reader/reservations'))
+    if (reservation.value) await router.push('/library/' + encodeURIComponent(reservation.value.slug) + '/social')
+    else entryNotice.value = '还没有有效的座位预约。预约成功后即可联系该馆读者，不用等预约开始。'
+  } catch (issue) { error.value = message(issue) }
+  finally { startingChat.value = false }
+}
+async function send() {
   const id = selected.value
-  const text = shareWechat ? '我自愿分享的微信号是：' + wechat.value.trim() : draft.value.trim()
-  if (!id || !text || busy.value || (shareWechat && !wechat.value.trim())) return
+  const text = draft.value.trim()
+  if (!id || !text || busy.value) return
   busy.value = true
   chatError.value = ''
   try {
@@ -127,8 +146,6 @@ async function send(shareWechat = false) {
     await api(root + '/chats/' + id + '/messages', 'POST', { body: text, requestKey: lastSend.key })
     lastSend = undefined
     draft.value = ''
-    wechat.value = ''
-    share.value = false
     await refresh()
   } catch (issue) { chatError.value = message(issue) }
   finally { busy.value = false }
@@ -138,10 +155,11 @@ void start()
 </script>
 
 <template>
-  <SiteHeader show-home />
-  <main id="main" class="content-width page-space">
-    <div class="panel-heading"><h1>消息与聊天 <small v-if="unread" class="status">{{ unread }} 条未读</small></h1>
-      <RouterLink to="/reader" class="button button-small">返回我的安排</RouterLink></div>
+  <SiteHeader show-home :before-back="backFromChat" :title="selected && active ? active.nickname : '消息与聊天'" />
+  <main id="main" class="content-width page-space messages-page" :class="{ 'in-chat': selected && messageTab === 'chats' }">
+    <div class="panel-heading messages-heading"><h1>消息与聊天 <small v-if="unread" class="status">{{ unread }} 条未读</small></h1>
+      <div class="actions"><button class="button button-dark button-small" :disabled="startingChat || loading" @click="newChat">发起同馆聊天</button><RouterLink to="/reader" class="button button-small">返回我的安排</RouterLink></div></div>
+    <p v-if="reservation && !selected" class="muted">当前预约：{{ reservation.venueName }} · {{ dayOf(reservation.startsAt) }} {{ timeOf(reservation.startsAt) }}–{{ timeOf(reservation.endsAt) }}。新邀请将绑定这个场馆。</p>
     <div class="section-tabs" role="group" aria-label="消息分类">
       <button type="button" class="button button-small" :aria-pressed="messageTab === 'chats'" @click="messageTab = 'chats'">聊天</button>
       <button type="button" class="button button-small" :aria-pressed="messageTab === 'reminders'" @click="messageTab = 'reminders'">提醒 <span v-if="notices.some(item => !item.acknowledged)" class="unread-badge">{{ notices.filter(item => !item.acknowledged).length }}</span></button>
@@ -149,6 +167,7 @@ void start()
     <p v-if="loading" role="status">正在加载消息…</p>
     <p v-if="error" class="notice error" role="alert">{{ error }} <button class="text-button" @click="start">重试</button></p>
     <p v-if="notice" class="notice success" role="status">{{ notice }}</p>
+    <p v-if="entryNotice" class="notice" role="status">{{ entryNotice }} <RouterLink to="/libraries">去预约座位</RouterLink></p>
     <details class="social-settings compact-details">
       <summary>昵称与免打扰</summary>
       <form class="form-stack" @submit.prevent="savePreferences">
@@ -179,7 +198,7 @@ void start()
         <h2>聊天邀请与会话</h2><p v-if="!chats.length" class="muted">暂时没有聊天。</p>
         <ul class="social-threads"><li v-for="chat in chats" :key="chat.id">
           <button class="social-thread" :class="{ current: selected === chat.id }" :disabled="busy" @click="selectChat(chat)">
-            <strong>{{ chat.nickname }}</strong><span>{{ chatStatus(chat) }}{{ chat.unread ? ' · ' + chat.unread + ' 条未读' : '' }}</span>
+            <strong>{{ chat.nickname }}</strong><small>{{ chat.venueName }}</small><span>{{ chatStatus(chat) }}{{ chat.unread ? ' · ' + chat.unread + ' 条未读' : '' }}</span>
           </button></li></ul>
       </section>
       <section class="panel social-conversation">
@@ -187,6 +206,7 @@ void start()
         <p v-if="!active" class="muted">选择一个聊天邀请或会话。</p>
         <template v-else>
           <div class="panel-heading"><h2>{{ active.nickname }}</h2><span class="status">{{ chatStatus(active) }}</span></div>
+          <div class="panel-heading"><p class="muted">{{ active.venueName }} · 馆内聊天</p><button class="text-button" :disabled="startingChat" @click="newChat">发起同馆聊天</button></div>
           <template v-if="active.status === 'PENDING'">
             <p>{{ active.incoming ? '有位同馆读者想和你聊聊。你可以稍后再处理；在你选择前，邀请会一直保留。' : '邀请已发送，等待对方接受。' }}</p>
             <div v-if="active.incoming" class="actions">
@@ -202,18 +222,12 @@ void start()
           </div>
           <p v-if="chatError" class="notice error" role="alert">{{ chatError }} <button class="text-button" @click="loadMessages">刷新会话</button></p>
           <template v-if="active.status === 'ACCEPTED'">
-            <form class="chat-compose" @submit.prevent="send(false)">
+            <form class="chat-compose" @submit.prevent="send()">
               <label>聊天消息<input v-model="draft" maxlength="500" required :disabled="busy" autocomplete="off" /></label>
               <button class="button button-dark" :disabled="busy || !draft.trim()">发送</button>
             </form>
-            <button class="text-button" :disabled="busy" @click="share = !share">自愿分享我的微信号</button>
-            <form v-if="share" class="form-stack notice" @submit.prevent="send(true)">
-              <label>我的微信号<input v-model.trim="wechat" maxlength="80" required :disabled="busy" autocomplete="off" /></label>
-              <small>确认后，微信号会作为消息发送给对方。</small>
-              <button class="button button-outline" :disabled="busy || !wechat">确认分享微信号</button>
-            </form>
           </template>
-          <div class="actions">
+          <div class="actions conversation-actions">
             <button v-if="active.status === 'PENDING' && !active.incoming" class="button button-ghost" :disabled="busy" @click="perform('/chats/' + active.id + '/withdraw')">撤回邀请</button>
             <button v-if="active.status === 'ACCEPTED'" class="button button-ghost" :disabled="busy" @click="perform('/chats/' + active.id + '/close')">结束会话</button>
             <button class="button button-ghost" :disabled="busy" @click="perform('/chats/' + active.id + '/block')">屏蔽对方</button>

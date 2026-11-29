@@ -10,7 +10,7 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class Readers {
-    private record Login(long id, String username, String passwordHash) {}
+    private record Login(long id, String username, String passwordHash, boolean enabled, long authVersion) {}
     private final JdbcClient db;
     private final PasswordEncoder encoder;
     private final String dummyHash;
@@ -32,11 +32,12 @@ public class Readers {
     public Viewer login(Credentials input) {
         String name = Accounts.username(input.username());
         String password = Inputs.password(input.password());
-        var row = db.sql("select id, username, password_hash from reader_account where username = ?")
+        var row = db.sql("select id, username, password_hash, enabled, auth_version from reader_account where username = ?")
                 .param(name).query(Login.class).optional();
         if (!encoder.matches(password, row.map(Login::passwordHash).orElse(dummyHash)) || row.isEmpty()) {
             throw new ApiException(401, "INVALID_CREDENTIALS", "读者账号或密码有误。");
         }
-        return new Viewer(0, null, row.get().username(), "READER", row.get().id());
+        AccountManagement.requireEnabled(row.get().enabled());
+        return new Viewer(0, null, row.get().username(), "READER", row.get().id(), row.get().authVersion());
     }
 }

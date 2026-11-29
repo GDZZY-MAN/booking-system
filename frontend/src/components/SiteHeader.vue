@@ -7,8 +7,13 @@ import ActionMenu from './ActionMenu.vue'
 import { message, workspaceFor } from '../api'
 import { session, signOut } from '../session'
 import { unreadMessages } from '../readerInbox'
-const props = defineProps<{ showHome?: boolean; context?: 'admin' | 'merchant' | 'employee'; readerLogin?: () => void }>()
+import { useMobile } from '../mobile'
+const props = defineProps<{ showHome?: boolean; context?: 'admin' | 'merchant' | 'employee'; readerLogin?: () => void; beforeBack?: () => boolean; title?: string }>()
 const route = useRoute(), router = useRouter()
+const mobile = useMobile()
+const pageTitle = computed(() => props.title || (props.context ? props.context === 'admin' ? '平台管理' : '工作台' :
+  ({ '/libraries': '找座位', '/services': '约服务', '/reader': '我的安排', '/reader/messages': '消息与聊天', '/reader/login': '校园账号登录', '/reader/register': '注册校园账号' } as Record<string, string>)[route.path]
+  || (route.path.startsWith('/library/') ? route.path.endsWith('/social') ? '同馆交流' : '空间预约' : route.path.startsWith('/s/') ? '服务预约' : '有约')))
 const busy = ref(false), error = ref('')
 const workspaceNames = { OWNER: '商家工作台', EMPLOYEE: '员工工作台', ADMIN: '平台管理', READER: '我的安排' }
 const active = computed(() => route.path.startsWith('/library') ? '/libraries'
@@ -24,9 +29,9 @@ async function logout() {
 }
 </script>
 <template>
-  <header class="site-header">
+  <header class="site-header" :class="{ 'mobile-detail-header': route.path !== '/' }">
     <div class="site-header-inner clean-header">
-      <div class="header-brand"><Brand /><span v-if="context" class="workspace-label">{{ context === 'admin' ? '平台管理' : context === 'employee' ? '员工工作台' : '商家工作台' }}</span></div>
+      <div class="header-brand"><Brand /><div v-if="route.path !== '/'" class="mobile-only mobile-page-title"><BackButton :before-back="mobile ? beforeBack : undefined" /><span>{{ pageTitle }}</span></div><span v-if="context" class="workspace-label">{{ context === 'admin' ? '平台管理' : context === 'employee' ? '员工工作台' : '商家工作台' }}</span></div>
       <nav v-if="!context" class="campus-nav" aria-label="平台导航">
         <RouterLink v-for="item in [{ to: '/libraries', label: '找座位' }, { to: '/services', label: '约服务' }, { to: '/reader', label: '我的安排' }]"
           :key="item.to" class="button button-small" :to="item.to" :aria-current="active === item.to ? 'page' : undefined">{{ item.label }}</RouterLink>
@@ -36,19 +41,28 @@ async function logout() {
           <RouterLink v-if="session.role === 'READER'" class="button button-small" to="/reader/messages">消息 <span v-if="unreadMessages" class="unread-badge">{{ unreadMessages }}</span></RouterLink>
           <RouterLink v-else-if="!context" class="button button-small workspace-jump" :to="workspaceFor(session.role)">{{ workspaceNames[session.role] }}</RouterLink>
           <ActionMenu :label="session.username">
+            <RouterLink class="mobile-only" to="/">返回首页</RouterLink>
             <RouterLink :to="workspaceFor(session.role)">{{ workspaceNames[session.role] }}</RouterLink>
             <template v-if="session.role !== 'READER'">
               <button v-if="readerLogin" type="button" @click="readerLogin">切换校园账号</button>
               <RouterLink v-else :to="loginTarget">切换校园账号</RouterLink>
             </template>
+            <RouterLink v-if="!context" class="mobile-only" to="/login">商家 / 员工登录</RouterLink>
+            <RouterLink v-if="!context" class="mobile-only" to="/register">商家注册入驻</RouterLink>
             <button type="button" :disabled="busy" @click="logout">退出登录</button>
           </ActionMenu>
         </template>
         <template v-else-if="!context">
-          <button v-if="readerLogin" class="button button-small" type="button" @click="readerLogin">校园账号登录</button>
-          <RouterLink v-else class="button button-small" :to="loginTarget">校园账号登录</RouterLink>
+          <button v-if="readerLogin" class="button button-small desktop-only" type="button" @click="readerLogin">校园账号登录</button>
+          <RouterLink v-else class="button button-small desktop-only" :to="loginTarget">校园账号登录</RouterLink>
+          <ActionMenu label="账户" class="mobile-only">
+            <RouterLink to="/">返回首页</RouterLink>
+            <button v-if="readerLogin" type="button" @click="readerLogin">校园账号登录</button>
+            <RouterLink v-else :to="loginTarget">校园账号登录</RouterLink>
+            <RouterLink to="/login">商家 / 员工登录</RouterLink><RouterLink to="/register">商家注册入驻</RouterLink>
+          </ActionMenu>
         </template>
-        <ActionMenu v-if="!context" label="商家入口">
+        <ActionMenu v-if="!context" label="商家入口" class="desktop-only">
           <RouterLink to="/login">商家 / 员工登录</RouterLink>
           <RouterLink to="/register">商家注册入驻</RouterLink>
         </ActionMenu>

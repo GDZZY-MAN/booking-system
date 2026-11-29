@@ -9,6 +9,10 @@ import { serviceCategories, type ServiceReview } from '../campus'
 import SiteHeader from '../components/SiteHeader.vue'
 import { defaultBrand, type ShopBrand } from '../branding'
 import BookingNote from '../components/BookingNote.vue'
+import MobileSteps from '../components/MobileSteps.vue'
+import MobileBookingBar from '../components/MobileBookingBar.vue'
+import { useBookingSteps } from '../mobile'
+const { step, back } = useBookingSteps()
 
 const props = defineProps<{ slug: string }>()
 const path = '/public/' + encodeURIComponent(props.slug)
@@ -55,6 +59,7 @@ async function loadShop() {
 }
 
 async function loadStaff() {
+  step.value = 1
   const request = ++staffRequest
   ++slotsRequest
   employeeId.value = 0
@@ -81,8 +86,9 @@ async function loadSlots() {
   startsAt.value = ''
   slots.value = []
   slotsError.value = ''
-  if (!employeeId.value || !date.value) {
+  if (!employeeId.value || !date.value || date.value < today() || date.value > today(29)) {
     loadingSlots.value = false
+    if (employeeId.value) slotsError.value = '请选择未来 30 天内的预约日期。'
     return
   }
   loadingSlots.value = true
@@ -117,6 +123,7 @@ async function restoreSelection() {
       await loadSlots()
       if (slots.value.some(slot => slot.startsAt === draft.startsAt)) startsAt.value = draft.startsAt
     }
+    step.value = 2
   }
   if (draft.startsAt && !startsAt.value) submitError.value = '原时段已不可预约，请重新选择。'
 }
@@ -149,6 +156,7 @@ async function submit() {
 }
 
 function bookAgain() {
+  step.value = 1
   receipt.value = undefined
   lastRequest = undefined
   name.value = ''
@@ -162,14 +170,15 @@ void api<ServiceReview[]>(path + '/reviews').then(rows => { reviews.value = rows
 </script>
 
 <template>
-  <SiteHeader :reader-login="login" />
+  <SiteHeader :reader-login="login" :before-back="receipt ? undefined : back" />
   <div class="content-width page-breadcrumb"><RouterLink to="/services">所有校园服务</RouterLink></div>
-  <main id="main" class="reserve-layout content-width store-theme" :data-theme="brand.theme">
+  <main id="main" class="reserve-layout content-width store-theme booking-page service-booking-page" :data-theme="brand.theme" :data-step="step" :class="{ 'booking-complete': receipt }">
     <aside v-if="shop" class="panel service-introduction">
-      <img v-if="brand.cover" :src="brand.cover" class="service-cover" alt="" />
+      <img v-if="brand.cover" :src="brand.cover" class="service-cover booking-first-step" alt="" />
       <div class="service-name"><img v-if="brand.logo" :src="brand.logo" class="directory-logo" alt="" />
         <div><p v-if="shop.discovery" class="section-label">{{ serviceCategories[shop.discovery.category] }}</p><h1>{{ shop.name }}</h1></div></div>
-      <p v-if="shop.description" class="preserve-lines muted">{{ shop.description }}</p>
+      <p v-if="shop.description" class="preserve-lines muted desktop-only">{{ shop.description }}</p>
+      <details v-if="shop.description" class="mobile-only compact-details service-description booking-first-step"><summary>店铺介绍</summary><p class="preserve-lines">{{ shop.description }}</p></details>
       <p class="service-address">{{ shop.discovery?.address || brand.address || '地点由服务商补充，请预约前确认。' }}</p>
       <small class="muted">所有时间均为北京时间</small>
       <details v-if="brand.businessNote" class="compact-details"><summary>营业说明</summary><p class="preserve-lines">{{ brand.businessNote }}</p></details>
@@ -193,19 +202,34 @@ void api<ServiceReview[]>(path + '/reviews').then(rows => { reviews.value = rows
       <button class="button button-outline" @click="bookAgain">返回店铺</button>
     </section>
     <section v-else-if="shop" class="panel reserve-panel">
-      <h2>选择预约时间</h2>
+      <h2 class="desktop-only">选择预约时间</h2>
+      <MobileSteps :step="step" :labels="['选择服务', '时间与确认']" :ready="!!service && !!staff.length && !loadingStaff" @change="step = $event" />
       <p v-if="viewer?.role === 'READER'" class="notice success">本次预约将保存到 {{ viewer.username }} 的“我的安排”。</p>
       <p v-else class="muted">可以先登录校园账号，再选择预约时段。</p>
-      <BookingNote :note="brand.bookingNote" />
+      <details v-if="brand.bookingNote" class="mobile-only compact-details booking-about"><summary>预约须知</summary><p class="preserve-lines">{{ brand.bookingNote }}</p></details>
+      <div class="desktop-only"><BookingNote :note="brand.bookingNote" /></div>
       <p v-if="!shop.services.length" class="notice">店铺暂时没有上架服务，可以稍后回来看看。</p>
-      <form v-else class="form-stack" @submit.prevent="submit">
+      <form v-else id="service-booking-form" class="form-stack" @submit.prevent="submit">
         <fieldset class="form-stack reserve-fields" :disabled="submitting">
-          <label>服务
+          <div class="booking-first-step">
+          <label class="desktop-only">服务
             <select v-model="serviceId" aria-label="服务" required @change="loadStaff">
               <option :value="0" disabled>请选择服务</option>
               <option v-for="item in shop.services" :key="item.id" :value="item.id">{{ item.name }} · {{ item.durationMinutes }} 分钟 · {{ priceLabel(item) }}</option>
             </select>
           </label>
+          <fieldset class="mobile-only service-options"><legend class="sr-only">选择服务</legend>
+            <label v-for="item in shop.services" :key="item.id" class="service-option">
+              <input v-model="serviceId" type="radio" name="service" :value="item.id" @change="loadStaff" />
+              <span><strong>{{ item.name }}</strong><small>{{ item.durationMinutes }} 分钟 · {{ priceLabel(item) }}</small></span>
+            </label>
+          </fieldset>
+          <p v-if="service && loadingStaff" class="mobile-only muted" role="status">正在查找可预约员工…</p>
+          <p v-else-if="service && staffError" class="mobile-only notice error" role="alert">{{ staffError }} <button class="text-button" type="button" @click="loadStaff">重试</button></p>
+          <p v-else-if="service && !staff.length" class="mobile-only notice">这项服务暂时没有可预约员工，请选择其他服务。</p>
+          </div>
+          <div class="form-stack booking-second-step">
+          <div v-if="service" class="mobile-only booking-time-summary"><p><strong>{{ service.name }}</strong><br />{{ service.durationMinutes }} 分钟 · {{ priceLabel(service) }}</p><button type="button" class="text-button" @click="step = 1">更换服务</button></div>
           <template v-if="service">
             <p v-if="loadingStaff" class="muted" role="status">正在查找可预约员工…</p>
             <div v-else-if="staffError" class="notice error" role="alert">{{ staffError }} <button type="button" class="text-button" @click="loadStaff">重试</button></div>
@@ -236,13 +260,20 @@ void api<ServiceReview[]>(path + '/reviews').then(rows => { reviews.value = rows
             <label>联系方式<input v-model.trim="contact" required maxlength="80" placeholder="手机号或微信号" /></label>
             <small class="muted">称呼与联系方式会提供给店主和负责本次服务的员工。</small>
           </div>
+          </div>
         </fieldset>
-        <p v-if="submitError" class="notice error" role="alert">{{ submitError }}</p>
-        <p v-if="service && selectedSlot && selectedPerson" class="booking-summary">{{ service.name }} · {{ priceLabel(service) }} · {{ selectedPerson.name }}<br />{{ date }} · {{ timeRange(selectedSlot) }}</p>
-        <button v-if="viewer?.role === 'READER'" type="submit" class="button button-dark" :disabled="!startsAt || submitting">{{ submitting ? '正在确认…' : '确认预约' }}</button>
+        <p v-if="submitError" class="notice error desktop-only" role="alert">{{ submitError }}</p>
+        <p v-if="service && selectedSlot && selectedPerson" class="booking-summary booking-second-step">{{ service.name }} · {{ priceLabel(service) }} · {{ selectedPerson.name }}<br />{{ date }} · {{ timeRange(selectedSlot) }}</p>
+        <button v-if="viewer?.role === 'READER'" type="submit" class="button button-dark desktop-only" :disabled="!startsAt || submitting">{{ submitting ? '正在确认…' : '确认预约' }}</button>
       </form>
-      <button v-if="viewer?.role !== 'READER'" type="button" class="button button-dark" @click="login">{{ startsAt ? '登录后继续预约' : '校园账号登录' }}</button>
+      <button v-if="viewer?.role !== 'READER'" type="button" class="button button-dark desktop-only" @click="login">{{ startsAt ? '登录后继续预约' : '校园账号登录' }}</button>
     </section>
+    <MobileBookingBar v-if="shop?.services.length && !receipt" :title="service ? service.name + ' · ' + priceLabel(service) : '请选择服务项目'"
+      :detail="selectedSlot && selectedPerson ? date + ' · ' + timeRange(selectedSlot) + ' · ' + selectedPerson.name : step === 1 ? '查看时长与价格，选择适合你的服务' : '请选择人员、日期和可约时段'"
+      :label="step === 1 ? '下一步' : viewer?.role === 'READER' ? '确认预约' : '登录后预约'"
+      :disabled="step === 1 ? !service || !staff.length || loadingStaff : !startsAt || loadingSlots"
+      :busy="submitting" :error="submitError" :form="step === 2 && viewer?.role === 'READER' ? 'service-booking-form' : undefined"
+      @action="step === 1 ? step = 2 : login()" />
   </main>
   <section v-if="shop" class="content-width service-reviews">
     <p v-if="reviewsError" class="notice error" role="alert">评价暂时无法加载：{{ reviewsError }}</p>

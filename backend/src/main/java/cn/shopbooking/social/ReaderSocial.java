@@ -19,10 +19,11 @@ public class ReaderSocial {
     public record PresentSeat(long id, String label, String area, boolean nearWindow, boolean powerOutlet,
                               boolean available, Integer floor, Integer mapRow, Integer mapColumn, UUID reservationId,
                               String nickname, boolean chatEnabled, OffsetDateTime startsAt, OffsetDateTime endsAt,
-                              boolean remindersEnabled) {}
+                              boolean remindersEnabled, UUID chatId, String chatStatus) {}
     public record Notice(UUID id, String kind, OffsetDateTime createdAt, boolean acknowledged) {}
     public record SentNotice(UUID id, String kind, String seatLabel, OffsetDateTime createdAt, boolean acknowledged) {}
-    public record Chat(UUID id, String status, String resolutionReason, boolean incoming, String nickname, long unread) {}
+    public record Chat(UUID id, String status, String resolutionReason, boolean incoming, String nickname, long unread,
+                       String venueSlug, String venueName) {}
     public record Message(long id, String body, boolean mine, OffsetDateTime createdAt) {}
     public record Send(String body, UUID requestKey) {}
     private record Occupant(UUID id, long readerId, long seatId, long shopId, OffsetDateTime startsAt, OffsetDateTime endsAt) {}
@@ -74,15 +75,24 @@ public class ReaderSocial {
                     case when r.id is not null then coalesce(p.nickname, '同馆读者') end as nickname,
                     r.id is not null and coalesce(p.chat_enabled, true) as chat_enabled,
                     r.starts_at, r.ends_at,
-                    r.id is not null and r.starts_at <= :now and :source_start <= :now as reminders_enabled
+                    r.id is not null and r.starts_at <= :now and :source_start <= :now as reminders_enabled,
+                    prior.id as chat_id, prior.status as chat_status
                 from library_seat s left join seat_reservation r on r.seat_id = s.id and r.reader_id <> :reader
                     and r.status in ('RESERVED', 'ACTIVE') and r.ends_at > :now
+                    and exists(select 1 from reader_account a where a.id = r.reader_id and a.enabled)
                     and not exists(select 1 from reader_block b
                         where (b.blocker_id = :reader and b.blocked_id = r.reader_id)
                            or (b.blocker_id = r.reader_id and b.blocked_id = :reader))
                 left join reader_social_preferences p on p.reader_id = r.reader_id
+                left join lateral (
+                    select c.id, c.status from reader_chat c
+                    where (c.sender_reservation = :source_id and c.recipient_id = r.reader_id)
+                        or (c.sender_id = r.reader_id and c.recipient_reservation = :source_id and c.status in ('PENDING', 'ACCEPTED'))
+                    order by c.created_at desc limit 1
+                ) prior on true
                 where s.shop_id = :shop order by r.starts_at nulls last, s.area, s.label
-                """).param("reader", reader).param("now", lifecycle.now()).param("source_start", source.startsAt()).param("shop", venue.shopId())
+                """).param("reader", reader).param("now", lifecycle.now()).param("source_start", source.startsAt())
+                .param("source_id", source.id()).param("shop", venue.shopId())
                 .query(PresentSeat.class).list();
     }
 
@@ -103,6 +113,7 @@ public class ReaderSocial {
         Occupant target = db.sql("""
                 select id, reader_id, seat_id, shop_id, starts_at, ends_at from seat_reservation
                 where id = ? and seat_id = ? and shop_id = ? and status in ('RESERVED', 'ACTIVE') and ends_at > ?
+                    and exists(select 1 from reader_account a where a.id = reader_id and a.enabled)
                 """).params(input.reservationId(), input.seatId(), shop, lifecycle.now()).query(Occupant.class).optional()
                 .orElseThrow(() -> ApiException.conflict("READER_CHANGED", "对方预约已变化，请刷新后重新选择。"));
         if (reader == target.readerId() || blocked(reader, target.readerId())) {
@@ -204,8 +215,10 @@ public class ReaderSocial {
                     case when c.status in ('ACCEPTED', 'CLOSED') then coalesce(p.nickname, '同馆读者')
                     else '同馆读者' end as nickname,
                     (select count(*) from reader_chat_message m where m.chat_id = c.id and m.sender_id <> :reader
-                        and m.id > case when c.sender_id = :reader then c.sender_seen else c.recipient_seen end) as unread
-                from reader_chat c left join reader_social_preferences p on
+                        and m.id > case when c.sender_id = :reader then c.sender_seen else c.recipient_seen end) as unread,
+                    s.slug as venue_slug, s.name as venue_name
+                from reader_chat c join seat_reservation source on source.id = c.sender_reservation
+                join shop s on s.id = source.shop_id left join reader_social_preferences p on
                     p.reader_id = case when c.sender_id = :reader then c.recipient_id else c.sender_id end
                 where c.sender_id = :reader or c.recipient_id = :reader order by c.created_at desc, c.id limit 100
                 """).param("reader", reader).query(Chat.class).list();
@@ -312,6 +325,10 @@ public class ReaderSocial {
         }
         if (!chat.status().equals("ACCEPTED") || blocked(chat.senderId(), chat.recipientId())) {
             throw ApiException.conflict("CONSENT_REQUIRED", "会话尚未接受或已经结束。");
+        }
+        long recipient = chat.senderId() == reader ? chat.recipientId() : chat.senderId();
+        if (!db.sql("select exists(select 1 from reader_account where id = ? and enabled)").param(recipient).query(Boolean.class).single()) {
+            throw ApiException.conflict("CONTACT_UNAVAILABLE", "对方账号暂不可联系。");
         }
         int count = db.sql("select count(*) from reader_chat_message where sender_id = ? and created_at > ?")
                 .params(reader, lifecycle.now().minusMinutes(1)).query(Integer.class).single();

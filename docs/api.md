@@ -88,13 +88,23 @@
 
 `POST /venues/{slug}/invitations` 接收 `{ seatId, reservationId }`，将两笔尚未结束的有效预约绑定到固定读者，支持预约开始前邀请、接受并聊天。每位发送者每小时最多发起 5 个邀请，同次预约被拒绝或会话结束后不可重复邀请。待处理邀请会一直保留，即使关联预约结束或取消后仍可接受，不会因长时间未操作而自动拒绝或过期。`GET /chats` 返回最近 100 个会话、未读计数及 `resolutionReason`；新增状态包括 `WITHDRAWN`、`DISABLED`、`BLOCKED`，历史没有原因的 `DECLINED` 会返回空原因。`POST /chats/{id}/accept|decline|withdraw|close|block` 接受、拒绝、撤回、结束或屏蔽：仅接收方能接受或拒绝，只有发起方能撤回待处理邀请。
 
-`GET /chats/{id}/messages` 返回已接受或关闭会话的最近 100 条消息，按时间顺序显示。`POST /chats/{id}/messages` 接收 `{ body, requestKey }`，消息最多 500 字符，重复请求键与相同内容幂等，每人每分钟最多实际发送 20 条。`POST /chats/{id}/seen` 接收 `{ through }`，仅标记已获取到该消息 ID 的记录已读。微信号作为读者主动确认的普通文本消息分享。
+`GET /chats/{id}/messages` 返回已接受或关闭会话的最近 100 条消息，按时间顺序显示。`POST /chats/{id}/messages` 接收 `{ body, requestKey }`，消息最多 500 字符，重复请求键与相同内容幂等，每人每分钟最多实际发送 20 条。`POST /chats/{id}/seen` 接收 `{ through }`，仅标记已获取到该消息 ID 的记录已读。专门分享微信号的前端表单已移除，历史普通文本消息保留。
+
+会话返回 `venueSlug/venueName`，从发起邀请的原预约关联场馆获得，历史会话不随读者的新预约切换场馆。座位联系人返回可空 `chatId/chatStatus`，用于展示本次预约已有邀请或会话；重复邀请沿用原规则，不会重新打扰已拒绝或结束的对象。停用读者不再作为可联系对象，向停用账号发送新消息也会被拒绝。
 
 消息只对会话双方开放。屏蔽会关闭两人之间所有会话，阻止继续联系。后台保留提醒和消息的发送账号。当前版本站内静音轮询每 15 秒更新，离线后下次登录可读。
 
 ## 平台管理与入驻审核
 
 `POST /api/v1/auth/admin/login` 使用独立管理员账号，返回角色 ADMIN。所有 `/api/v1/admin/**` 接口仅 ADMIN 可访问，不提供管理员注册。管理员由部署环境 `PLATFORM_ADMIN_USERNAME/PASSWORD` 初始化，已有密码不自动覆盖。旧场馆 OWNER 账号不能作为管理员登录。
+
+### 账号管理
+
+`GET /api/v1/admin/accounts?q=&role=&enabled=&page=1` 按用户名、角色和启用状态查询。角色为 `READER/OWNER/EMPLOYEE/ADMIN`，状态可省略或为 `true/false`。每页 20 条，返回 `{ items, total, page, pageSize }`；每项仅包含 `{ username, role, enabled, shopName }`，不返回密码或哈希。不同角色命名空间的同名账号按角色和用户名定位。
+
+`PUT /api/v1/admin/accounts/{role}/{username}/status` 接收 `{ enabled }`，`POST /api/v1/admin/accounts/{role}/{username}/password` 接收 `{ password }`，成功返回 204。停用、恢复、重置密码都会使此前会话失效；停用不删除账号、不取消已有预约，也不直接改变商家审核或上架状态。操作记录保存操作者、目标账号、角色、动作与时间，不保存密码。禁止通过账号列表停用或重置自己，且至少保留一个启用管理员。
+
+`POST /api/v1/admin/password` 接收 `{ oldPassword, newPassword }`，校验原密码后修改当前管理员的密码，返回 204 并退出当前会话；其他旧登录也立即失效，前端重新获取 CSRF 令牌后登录。上述写操作均需 ADMIN 会话和 CSRF，不提供硬删除、公开管理员注册或修改角色的接口。
 
 `GET /admin/merchants` 返回商家列表；`POST /admin/merchants/{id}/decision` 接收 `{ action, note }`，action 为 `approve/reject/suspend/resume`。驳回和下架须填写原因，审核操作保存审计记录。`GET /admin/merchants/{id}/bookings?from=...&through=...` 查询订单，范围最多 31 天。
 

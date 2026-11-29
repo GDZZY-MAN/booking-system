@@ -5,6 +5,7 @@ import { ApiError, api, dayOf, message, timeRange } from '../api'
 import { reminders, type Chat, type ContactSeat } from '../social'
 import SeatMap from '../components/SeatMap.vue'
 import SiteHeader from '../components/SiteHeader.vue'
+import { currentReservation, type SeatReservation } from '../library'
 const props = defineProps<{ slug: string }>()
 const router = useRouter()
 const seats = ref<ContactSeat[]>([])
@@ -17,6 +18,12 @@ const error = ref('')
 const notice = ref('')
 const loading = ref(false)
 const busy = ref(false)
+const reservation = ref<SeatReservation>()
+const sentChat = ref('')
+function invitationLabel(seat: ContactSeat) {
+  if (!seat.chatId) return '邀请聊天'
+  return seat.chatStatus === 'PENDING' ? '等待接受' : seat.chatStatus === 'ACCEPTED' ? '进入聊天' : '查看记录'
+}
 const target = computed(() => seats.value.find(seat => seat.reservationId && seat.reservationId === selected.value))
 const periodKey = (seat: ContactSeat) => seat.startsAt && seat.endsAt ? seat.startsAt + '/' + seat.endsAt : ''
 const periodLabel = (seat: ContactSeat) => seat.startsAt && seat.endsAt ? dayOf(seat.startsAt) + ' · ' + timeRange({ startsAt: seat.startsAt, endsAt: seat.endsAt }) : '预约时间'
@@ -44,51 +51,72 @@ const filtered = computed(() => {
   return contacts.value.filter(seat => [seat.nickname || '同馆读者', seat.label, seat.area, seat.floor ? seat.floor + 'F' : '']
     .join(' ').toLocaleLowerCase().includes(query))
 })
-const path = '/reader/social/venues/' + encodeURIComponent(props.slug)
+const path = computed(() => '/reader/social/venues/' + encodeURIComponent(props.slug))
 function onTabKey(event: KeyboardEvent) {
   if (busy.value || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
   event.preventDefault()
   view.value = event.key === 'Home' ? 'readers' : event.key === 'End' ? 'map' : view.value === 'readers' ? 'map' : 'readers'
   document.getElementById(view.value === 'readers' ? 'contact-readers-tab' : 'contact-map-tab')?.focus()
 }
+let loadVersion = 0
 async function load() {
+  const version = ++loadVersion, slug = props.slug
   loading.value = true
   error.value = ''
   selected.value = ''
-  try { seats.value = await api<typeof seats.value>(path + '/seats') }
+  reservation.value = undefined
+  try {
+    const [rows, reservations] = await Promise.all([
+      api<ContactSeat[]>(path.value + '/seats'), api<SeatReservation[]>('/reader/reservations'),
+    ])
+    if (version !== loadVersion) return
+    seats.value = rows
+    reservation.value = currentReservation(reservations.filter(row => row.slug === slug))
+  }
   catch (issue) {
+    if (version !== loadVersion) return
     seats.value = []
     if (issue instanceof ApiError && issue.status === 401) {
       error.value = '请先使用读者账号登录，并预约本场所座位。'
     } else error.value = message(issue)
-  } finally { loading.value = false }
+  } finally { if (version === loadVersion) loading.value = false }
 }
 async function send(invite: boolean, recipient = target.value) {
-  if (!recipient?.available || !recipient.reservationId || busy.value || (invite && !recipient.chatEnabled) || (!invite && !recipient.remindersEnabled)) return
+  if (!recipient?.available || !recipient.reservationId || busy.value) return
+  if (invite && recipient.chatId) {
+    await router.push({ path: '/reader/messages', query: { chat: recipient.chatId } })
+    return
+  }
+  if ((invite && !recipient.chatEnabled) || (!invite && !recipient.remindersEnabled)) return
   choose(recipient)
   busy.value = true
   error.value = ''
   notice.value = ''
   try {
     if (invite) {
-      const chat = await api<Chat>(path + '/invitations', 'POST', { seatId: recipient.id, reservationId: recipient.reservationId })
-      await router.push({ path: '/reader/messages', query: { chat: chat.id } })
+      const chat = await api<Chat>(path.value + '/invitations', 'POST', { seatId: recipient.id, reservationId: recipient.reservationId })
+      recipient.chatId = chat.id
+      recipient.chatStatus = chat.status
+      sentChat.value = chat.id
+      notice.value = chat.status === 'PENDING' ? '邀请已发送，等待对方接受。你可以继续选择其他读者。' : '已有会话，可以进入聊天。'
     } else {
-      const result = await api<{ message: string }>(path + '/reminders', 'POST', { seatId: recipient.id, kind: kind.value, reservationId: recipient.reservationId })
+      const result = await api<{ message: string }>(path.value + '/reminders', 'POST', { seatId: recipient.id, kind: kind.value, reservationId: recipient.reservationId })
       notice.value = result.message
     }
   } catch (issue) { error.value = message(issue) }
   finally { busy.value = false }
 }
-void load()
+watch(() => props.slug, () => { sentChat.value = ''; notice.value = ''; void load() }, { immediate: true })
 </script>
 <template>
   <SiteHeader show-home />
   <main id="main" class="content-width page-space">
     <div class="panel-heading library-heading"><h1>馆内交流</h1><button class="text-button" :disabled="busy || loading" @click="load">刷新预约座位</button></div>
+    <section v-if="reservation" class="notice" aria-label="本次聊天所属场馆"><strong>{{ reservation.venueName }}</strong><p>我的预约：{{ dayOf(reservation.startsAt) }} · {{ timeRange(reservation) }} · {{ reservation.seatLabel }}</p><small>新邀请只联系这个场馆的预约读者，其他馆的历史会话仍保留在消息中。</small></section>
+    <div class="actions"><RouterLink class="button button-small" to="/reader/messages">消息与聊天</RouterLink><RouterLink class="button button-small" :to="'/library/' + encodeURIComponent(slug)">返回场馆</RouterLink></div>
     <p class="muted">预约成功即可联系同馆预约读者，不用等预约开始。对方接受邀请后即可私聊。</p>
     <p v-if="error" class="notice error" role="alert">{{ error }} <RouterLink to="/reader">查看预约状态</RouterLink></p>
-    <p v-if="notice" class="notice success" role="status">{{ notice }}</p>
+    <p v-if="notice" class="notice success" role="status">{{ notice }} <RouterLink v-if="sentChat" :to="{ path: '/reader/messages', query: { chat: sentChat } }">查看会话</RouterLink></p>
     <p v-if="loading" role="status">正在查询当前有效预约座位…</p>
     <div v-else-if="seats.length" class="library-layout">
       <section class="panel contact-browser">
@@ -114,7 +142,7 @@ void load()
                   <small>{{ periodLabel(seat) }}</small></span>
               </button>
               <button type="button" class="button button-outline" :disabled="busy"
-                :aria-label="'邀请 ' + (seat.nickname || '同馆读者') + '（' + seat.label + '）聊天'" @click="send(true, seat)">邀请聊天</button>
+                :aria-label="invitationLabel(seat) + '：' + (seat.nickname || '同馆读者') + '（' + seat.label + '）'" @click="send(true, seat)">{{ invitationLabel(seat) }}</button>
             </li>
           </ul>
         </div>
@@ -131,8 +159,8 @@ void load()
         <template v-if="target">
           <p class="notice success" role="status">已选择 {{ target.floor ? target.floor + 'F · ' : '' }}{{ target.area }} · {{ target.label }}</p>
           <p class="muted">{{ periodLabel(target) }}</p>
-          <p class="muted">对方可以接受、拒绝或忽略邀请。微信号由双方在聊天中自愿分享。</p>
-          <button class="button button-dark" :disabled="busy || !target.chatEnabled" @click="send(true)">{{ target.chatEnabled ? '发送聊天邀请' : '暂不接收聊天邀请' }}</button>
+          <p class="muted">对方接受邀请后即可聊天；也可以拒绝或稍后处理。</p>
+          <button class="button button-dark" :disabled="busy || (!target.chatId && !target.chatEnabled)" @click="send(true)">{{ target.chatId ? invitationLabel(target) : target.chatEnabled ? '发送聊天邀请' : '暂不接收聊天邀请' }}</button>
           <details class="compact-details"><summary>发送礼貌提醒</summary>
           <label>礼貌提醒<select v-model="kind" :disabled="busy || !target.remindersEnabled"><option value="VOICE">请降低交谈声音</option><option value="HEADPHONES">请佩戴耳机</option><option value="ITEMS">请轻放物品</option></select></label>
           <p class="notice">{{ reminders[kind] }}</p>

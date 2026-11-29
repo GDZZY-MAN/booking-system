@@ -64,7 +64,7 @@ export async function api<T>(path: string, method = 'GET', body?: unknown): Prom
       throw new ApiError(response.status, details?.code ?? 'HTTP_ERROR',
         details?.message ?? '服务暂时无法响应，请稍后重试。')
     }
-    if (method === 'POST' && path.startsWith('/auth/')) csrfRequest = undefined
+    if (method === 'POST' && (path.startsWith('/auth/') || path === '/admin/password')) csrfRequest = undefined
     return response.status === 204 ? undefined as T : await response.json()
   } catch (error) {
     if (error instanceof ApiError) throw error

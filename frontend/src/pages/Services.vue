@@ -3,6 +3,8 @@ import { computed, ref } from 'vue'
 import { api, message, yuan } from '../api'
 import { serviceCategories, type ServiceListing } from '../campus'
 import SiteHeader from '../components/SiteHeader.vue'
+import { useMobile } from '../mobile'
+const mobile = useMobile()
 const listings = ref<ServiceListing[]>([])
 const category = ref('')
 const query = ref('')
@@ -20,10 +22,12 @@ void load()
 </script>
 <template>
   <SiteHeader />
-  <main id="main" class="content-width page-space">
+  <main id="main" class="content-width page-space directory-page">
     <div class="campus-page-heading"><p class="campus-eyebrow">校园日常，提前约好</p><h1>约服务</h1><p class="muted">查看校内与校园周边服务，选择项目、服务人员和可约时间。服务结束后，可在“我的安排”留下真实评价。</p></div>
-    <div class="discovery-filters panel"><label>查找服务<input v-model="query" type="search" placeholder="搜索服务商名称、介绍或地点" /></label>
-      <label>服务分类<select v-model="category"><option value="">全部服务</option><option v-for="(label, key) in serviceCategories" :key="key" :value="key">{{ label }}</option></select></label></div>
+    <div class="discovery-filters panel"><label class="directory-search">查找服务<input v-model="query" type="search" placeholder="搜索服务商名称、介绍或地点" /></label>
+      <details class="directory-more" :open="!mobile"><summary class="mobile-only directory-filter-toggle">筛选服务 <span>{{ category ? serviceCategories[category as keyof typeof serviceCategories] : '全部分类' }} · 展开⌄</span></summary><div class="directory-extra">
+      <label>服务分类<select v-model="category"><option value="">全部服务</option><option v-for="(label, key) in serviceCategories" :key="key" :value="key">{{ label }}</option></select></label>
+      </div></details></div>
     <p v-if="loading" role="status">正在查找已发布的服务…</p>
     <p v-else-if="error" class="notice error" role="alert">{{ error }} <button class="text-button" @click="load">重试</button></p>
     <div v-else-if="!filtered.length" class="panel"><h2>{{ listings.length ? '没有找到匹配的服务' : '校园服务正在入驻' }}</h2><p class="muted">{{ listings.length ? '试试其他分类或关键词。' : '服务商发布服务与排班后，会出现在这里。' }}</p><RouterLink v-if="!listings.length" to="/register">开通服务预约</RouterLink></div>
