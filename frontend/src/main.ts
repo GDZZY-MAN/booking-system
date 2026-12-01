@@ -2,8 +2,11 @@ import { createApp } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
 import App from './App.vue'
 import { discardUnrelatedDraft } from './bookingDraft'
+import { installCloudNavigation } from './cloudNavigation'
 import './style.css'
 import './mobile.css'
+import './lumen.css'
+
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -16,6 +19,7 @@ const router = createRouter({
   scrollBehavior: () => ({ top: 0 }),
   routes: [
     { path: '/', component: () => import('./pages/Home.vue'), meta: { background: 'home' } },
+    { path: '/welcome', component: () => import('./pages/Welcome.vue'), meta: { background: 'home' } },
     { path: '/login', component: () => import('./pages/Access.vue'), props: { mode: 'login' } },
     { path: '/register', component: () => import('./pages/Access.vue'), props: { mode: 'register' } },
     { path: '/invite', component: () => import('./pages/Access.vue'), props: { mode: 'invite' } },
@@ -31,6 +35,9 @@ const router = createRouter({
     { path: '/library-admin/register', redirect: '/admin/login' },
     { path: '/library/:slug', component: () => import('./pages/LibraryReserve.vue'), props: true },
     { path: '/reader', component: () => import('./pages/Reader.vue'), meta: { background: 'public' } },
+    { path: '/reader/study', component: () => import('./pages/Study.vue'), meta: { background: 'public' } },
+    { path: '/queue/:id', component: () => import('./pages/QueueProgress.vue') },
+    { path: '/reader/groups/:id', component: () => import('./pages/StudyGroup.vue') },
     { path: '/reader/messages', component: () => import('./pages/Messages.vue') },
     { path: '/library/:slug/social', component: () => import('./pages/SeatSocial.vue'), props: true },
     { path: '/reader/login', component: () => import('./pages/ReaderAccess.vue'), props: { register: false } },
@@ -39,5 +46,6 @@ const router = createRouter({
   ],
 })
 
-router.afterEach(to => discardUnrelatedDraft(to.path, to.query.next))
+installCloudNavigation(router)
+router.afterEach((to, _from, failure) => { if (!failure) discardUnrelatedDraft(to.path, to.query.next) })
 createApp(App).use(router).mount('#app')

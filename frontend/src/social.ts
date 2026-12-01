@@ -8,7 +8,7 @@ export interface Preferences { nickname: string; chatEnabled: boolean }
 export interface QuietNotice { id: string; kind: 'VOICE' | 'HEADPHONES' | 'ITEMS'; createdAt: string; acknowledged: boolean }
 export interface SentNotice extends QuietNotice { seatLabel: string }
 export type ChatStatus = 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'WITHDRAWN' | 'DISABLED' | 'BLOCKED' | 'CLOSED' | 'EXPIRED'
-export interface Chat { id: string; status: ChatStatus; resolutionReason: string | null; incoming: boolean; nickname: string; unread: number; venueSlug: string; venueName: string }
+export interface Chat { id: string; status: ChatStatus; resolutionReason: string | null; incoming: boolean; nickname: string; unread: number; venueSlug: string | null; venueName: string; context: 'VENUE' | 'STUDY' }
 export interface ChatMessage { id: number; body: string; mine: boolean; createdAt: string }
 export const reminders = {
   VOICE: '附近有位读者希望保持安静，请适当降低交谈声音。感谢理解，祝学习顺利。',

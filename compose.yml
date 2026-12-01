@@ -25,6 +25,7 @@ services:
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       PLATFORM_ADMIN_USERNAME: ${PLATFORM_ADMIN_USERNAME:-}
       PLATFORM_ADMIN_PASSWORD: ${PLATFORM_ADMIN_PASSWORD:-}
+      OCR_URL: http://ocr:8091
     depends_on:
       db:
         condition: service_healthy
@@ -39,5 +40,14 @@ services:
     restart: unless-stopped
     ports:
       - "${WEB_BIND_ADDRESS:-127.0.0.1}:${WEB_PORT:-8080}:80"
+  ocr:
+    build: ./ocr
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8091/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
 volumes:
   pgdata:

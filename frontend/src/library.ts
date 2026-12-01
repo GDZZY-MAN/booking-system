@@ -23,6 +23,7 @@ export function placeFloorSeats(seats: Seat[]) {
 }
 
 export interface SeatReservation extends Slot {
+  groupId: string | null
   id: string; slug: string; venueName: string; seatLabel: string; area: string; username: string
   status: 'RESERVED' | 'ACTIVE' | 'COMPLETED' | 'CANCELLED'
 }

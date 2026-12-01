@@ -29,7 +29,8 @@ void load()
         <label>安静程度<select v-model="profile.quietLevel"><option v-for="(label, key) in quietLevels" :key="key" :value="key">{{ label }}</option></select></label>
         <label>使用规则<textarea v-model.trim="profile.rules" maxlength="500" rows="3" placeholder="例如：研讨需轻声交流；离开时带走随身物品。"></textarea></label>
       </template>
-      <label v-else>服务分类<select v-model="profile.category"><option v-for="(label, key) in serviceCategories" :key="key" :value="key">{{ label }}</option></select></label>
+      <label v-if="area==='service'">经营类型<input v-model.trim="profile.serviceType" maxlength="30" placeholder="例如 美甲、美发、维修" /></label>
+      <label v-if="area==='service'">服务分类<select v-model="profile.category"><option v-for="(label, key) in serviceCategories" :key="key" :value="key">{{ label }}</option></select></label>
       <label>地点<input v-model.trim="profile.address" maxlength="180" placeholder="校区、楼栋、楼层或详细地址" /></label>
       <div><button class="button button-dark" :disabled="busy">保存展示信息</button></div>
     </form>

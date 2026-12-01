@@ -1,0 +1,41 @@
+/* React Bits-inspired evergreen design. Native Vue effects, no React runtime. */
+:root {
+  font-family: 'Inter', 'PingFang SC', 'Microsoft YaHei UI', sans-serif;
+  --paper: #f5f7f4; --white: #fff; --ink: #202e25; --accent: #365c3e;
+  --soft: #eaf1e5; --accent-light: #d7e8ca; --muted: #6c7b6b; --line: #dfe6db;
+  --accent-bright: #49764b; --focus: #5c8c42; --surface: #edf2e9;
+  --field: #fff; --field-line: #b8c7b1; --disabled: #e4e9e1;
+  --success: #326a44; --success-soft: #e7f3e8; --red: #a13f53; --danger-soft: #fff0f2;
+  --glass: #fff; --glass-border: #dfe6db; --glass-shadow: 0 5px 24px #233f2604;
+  background: var(--paper); color-scheme: light;
+}
+html { scroll-behavior: smooth; } body { color: var(--ink); }
+::selection { background: #d0f99a; color: #192716; }
+.site-header { background: #ffffffed; border-bottom: 1px solid var(--line); backdrop-filter: blur(18px); }
+.site-header-inner { width: min(1200px, calc(100% - 96px)); min-height: 82px; }
+.brand { color: #273d2c; }.brand-period { color: #628c4c; }.brand .brand-mark rect { fill: #365c3e; }.brand .brand-subtitle { color: #7a8876; border-color: #dfe6db; }
+.button, .text-button { border-radius: 9px; background: var(--white); border: 1px solid var(--line); color: var(--accent); box-shadow: none; letter-spacing: 0; text-transform: none; transition: background-color .2s, border-color .2s, box-shadow .2s; font-weight: 600; }
+:is(.button, .text-button):hover:not(:disabled):not([aria-disabled='true']) { letter-spacing: 0; box-shadow: 0 4px 15px #27452908; background: var(--soft); color: var(--accent); border-color: #9db691; }
+:is(.button, .text-button):active:not(:disabled):not([aria-disabled='true']) { letter-spacing: 0; transform: none; box-shadow: none; }
+.button-dark, .button[aria-pressed='true'], .button[aria-selected='true'] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.button-dark:hover:not(:disabled), .button[aria-pressed='true']:hover:not(:disabled), .button[aria-selected='true']:hover:not(:disabled) { background: #284c30; color: #fff; border-color: #284c30; }.button-danger { color: var(--red); }
+.campus-nav .button { color: #6c7b6b; }.campus-nav a[aria-current='page'] { background: #eaf1e5; color: #365c3e; }
+.header-account > .desktop-only.button { background: #365c3e; color: white; border-color: #365c3e; }.header-account > .desktop-only.button:hover { background: #284c30; color: white; }.header-account > .action-menu > summary { color: #6c7b6b; }
+.panel { border-radius: 14px; backdrop-filter: none; transition: border-color .2s, box-shadow .2s; }.venue-card:hover { transform: none; border-color: #9db691; box-shadow: 0 12px 30px #233f2608; }
+.campus-page-heading { padding-block: 18px 24px; }.campus-page-heading h1 { font-size: 40px; font-weight: 700; letter-spacing: -.05em; margin-bottom: 15px; }.campus-page-heading > .muted { max-width: 58em; font-size: 15px; line-height: 1.9; }
+.campus-eyebrow { color: #49764b; letter-spacing: .08em; font-size: 12px; display: inline-flex; align-items: center; gap: 8px; }.campus-eyebrow::before { content: '✳'; font-size: 19px; }
+.discovery-filters { padding: 24px; background: #fff; border-color: #dfe6db; margin-bottom: 24px; }.discovery-facts span { background: #edf2e9; color: #4e6d48; border-radius: 5px; }.discovery-category { color: #49764b; }.discovery-card { overflow: hidden; }.discovery-card h2 { letter-spacing: -.03em; }
+input:not([type='checkbox'], [type='radio']), select, textarea { border-color: var(--field-line); border-radius: 9px; transition: border-color .2s, box-shadow .2s; }
+input:not([type='checkbox'], [type='radio']):focus, select:focus, textarea:focus { border-color: #5c8c42; box-shadow: 0 0 0 3px #5c8c4212; }
+.action-menu-content { border: 1px solid var(--line); border-radius: 11px; box-shadow: 0 12px 35px #1d342317; background: #fff; }
+.mobile-bottom-nav { background: #fffffff5; border-top-color: #dfe6db; box-shadow: none; }
+/* Expressive entrance; calm, readable interiors for completing bookings. */
+.bits-home .site-header { background: #0c110fe8; border-color: #c9dfb918; color: #d7dfd2; position: relative; z-index: 10; }
+.bits-home .brand { color: #f1f4ec; }.bits-home .brand-period { color: #d0f99a; }.bits-home .brand .brand-mark rect { fill: #d0f99a; }.bits-home .brand .brand-mark path { stroke: #263d25; }.bits-home .brand .brand-subtitle { color: #899780; border-color: #cad9bc26; font-size: 10px; letter-spacing: .03em; }
+.bits-home .campus-nav { gap: 8px; }.bits-home .campus-nav .button { color: #a8b4a2; background: transparent; font-size: 12px; font-weight: 400; }.bits-home .campus-nav .button:hover { color: #d0f99a; background: #c6f9900b; }
+.bits-home .header-account > .desktop-only.button { background: #d0f99a; color: #1a2e13; border: 1px solid #d0f99a; font-size: 12px; padding-inline: 17px; }.bits-home .header-account > .desktop-only.button:hover { background: #e1ffb9; }.bits-home .header-account > .action-menu > summary { color: #a8b4a2; font-size: 12px; }.bits-home .header-account > a.button:not(.desktop-only) { color: #c4d2bc; background: #ffffff05; border-color: #cad9bc26; }.bits-home .action-menu-content { color: #263d25; }.bits-home .action-menu-content a:hover { background: #edf2e9; }
+@media(max-width: 1100px) { .site-header-inner { width: calc(100% - 64px); } }
+@media(max-width: 760px) {
+ .site-header-inner { width: calc(100% - 36px); }.site-header .clean-header { min-height: 68px; }.panel { border-radius: 12px; }:is(.button, .text-button):hover:not(:disabled), :is(.button, .text-button):active:not(:disabled) { letter-spacing: 0; transform: none; }.mobile-bottom-nav a[aria-current] { background: #eaf1e5; color: #365c3e; }.campus-page-heading { padding-block: 8px 18px; }.campus-page-heading h1 { font-size: 30px; }.campus-page-heading > .muted { font-size: 14px; }.discovery-filters { padding: 18px; }.bits-home .site-header { position: sticky; top: 0; background: #0c110ff5; }.mobile-bottom-nav a { font-size: 12px; }
+}
+@media(prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; } }

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="600" viewBox="0 0 900 600">
+  <defs>
+    <linearGradient id="body" x1=".35" y1="0" x2=".55" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#fff"/><stop offset=".52" stop-color="#f7fbff"/><stop offset="1" stop-color="#dbe9f6"/>
+    </linearGradient>
+    <radialGradient id="light"><stop stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="shade"><stop stop-color="#b9d0e5" stop-opacity=".4"/><stop offset="1" stop-color="#c4d8e9" stop-opacity="0"/></radialGradient>
+    <filter id="edge" x="-3%" y="-4%" width="106%" height="108%"><feGaussianBlur stdDeviation="1.5"/></filter>
+  </defs>
+  <g filter="url(#edge)">
+    <path fill="url(#body)" d="M117 493C61 497 23 461 27 411C0 380 18 324 62 311C33 252 75 191 138 194C129 136 185 96 240 119C256 49 351 32 399 83C453 7 565 34 578 111C636 78 704 107 711 164C784 141 845 196 825 261C896 285 906 364 862 410C881 465 827 514 769 499C732 555 653 558 609 523C555 567 477 557 442 531C382 574 305 556 273 522C210 547 149 534 117 493Z"/>
+    <ellipse cx="319" cy="169" rx="146" ry="116" fill="url(#light)"/>
+    <ellipse cx="519" cy="172" rx="135" ry="132" fill="url(#light)"/>
+    <ellipse cx="164" cy="300" rx="138" ry="104" fill="url(#light)"/>
+    <ellipse cx="689" cy="298" rx="143" ry="110" fill="url(#light)"/>
+    <ellipse cx="401" cy="321" rx="173" ry="117" fill="url(#light)"/>
+    <ellipse cx="262" cy="438" rx="174" ry="68" fill="url(#shade)"/>
+    <ellipse cx="602" cy="462" rx="182" ry="77" fill="url(#shade)"/>
+  </g>
+</svg>

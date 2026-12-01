@@ -31,7 +31,9 @@ public class Accounts {
             this(shopId, employeeId, username, role, null);
         }
     }
-    public record Register(String username, String password, String shopName, String slug) {}
+    public record Register(String username, String password, String shopName, String slug, String serviceType, ShopService.OfferingInput firstService) {
+        public Register(String username,String password,String shopName,String slug) {this(username,password,shopName,slug,null,null);}
+    }
     public record Credentials(String username, String password) {}
     public record Accept(String token, String username, String password) {}
     public record Invite(String token, OffsetDateTime expiresAt) {}
@@ -65,6 +67,12 @@ public class Accounts {
         long shopId = shops.create(input.shopName(), input.slug());
         db.sql("insert into account(shop_id, username, password_hash, role) values (?, ?, ?, 'OWNER')")
                 .params(shopId, username, hash).update();
+        if(input.serviceType()!=null || input.firstService()!=null) {
+            String type=Inputs.required(input.serviceType(),30,"经营类型");
+            if(input.firstService()==null) throw ApiException.invalid("请填写首个服务项目。");
+            db.sql("insert into campus_profile(shop_id,space_type,category,quiet_level,address,rules,service_type) values(?,'LIBRARY','OTHER','UNSPECIFIED','','',?)").params(shopId,type).update();
+            shops.saveOffering(shopId,null,input.firstService());
+        }
         return new Viewer(shopId, null, username, "OWNER");
     }
 

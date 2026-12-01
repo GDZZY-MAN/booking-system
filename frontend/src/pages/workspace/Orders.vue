@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import {serviceStates} from '../../merchant'
+import ServiceDesk from '../../components/ServiceDesk.vue'
 import { computed, ref } from 'vue'
 import { api, dayOf, message, timeRange, today, type Order, type Viewer } from '../../api'
 
@@ -49,6 +51,7 @@ void load()
 </script>
 
 <template>
+  <div><ServiceDesk :role="role" @changed="load" />
   <section class="panel">
     <h2>{{ role === 'OWNER' ? '预约日历' : '我的预约' }}</h2>
     <form class="order-filters" @submit.prevent="load">
@@ -72,8 +75,8 @@ void load()
           <small>顾客 {{ row.customerName }} · {{ row.contact }}</small>
           <small class="order-id">{{ row.id }}</small>
         </div>
-        <span class="status" :class="{ live: row.status === 'CONFIRMED' }">{{ row.status === 'CONFIRMED' ? '已确认' : '已取消' }}</span>
-        <template v-if="role === 'OWNER' && row.status === 'CONFIRMED'">
+        <span class="status" :class="{ live: row.status === 'CONFIRMED' }">{{ row.status==='CANCELLED'?'已取消':row.serviceState==='LEGACY'?(Date.parse(row.endsAt)<=Date.now()?'已结束':'原时段预约'):serviceStates[row.serviceState] }}</span>
+        <template v-if="role === 'OWNER' && row.status === 'CONFIRMED' && !['IN_SERVICE','COMPLETED'].includes(row.serviceState) && row.source!=='QUEUE'">
           <div v-if="confirmId === row.id" class="cancel-actions">
             <p>确认取消这笔预约？</p>
             <button class="button button-danger" :disabled="cancelling" @click="cancel(row.id)">确认取消</button>
@@ -84,5 +87,5 @@ void load()
         </template>
       </li>
     </ul>
-  </section>
+  </section></div>
 </template>

@@ -1,5 +1,20 @@
 # API v1
 
+## 学习搭子与协同预约
+
+以下接口均要求 READER 会话，写操作带 CSRF。课表仅本人可读写，小组只返回正式成员的共同空档。
+
+- `GET/PUT /api/v1/reader/study/profile`：本人资料 `{ publicId, nickname, goals, venueSlugs, discoverable, weekStart, dayStart, dayEnd, busy }`。`weekStart` 必须是北京时间当前周周一；`busy` 每项为 `{ weekday, startMinute, endMinute, kind, label }`，kind为 COURSE/PERSONAL。保存表示本人已核对课表，并使未完成小组的原方案失效。
+- `POST /reader/study/recognize`：`{ image }`，5MB以内PNG/JPEG Data URL。返回识别文字、置信度、坐标、彩色课程块边界及图片尺寸；调用本地OCR，无服务时返回503及手动录入提示，不保存原图。
+- `GET /reader/study/candidates`：最多30个候选，返回公开资料标识、共同目标、具体理由、共同空档及已有搭子会话状态。`POST /reader/study/invitations` 接收 `{ publicId }`，返回 `{ chatId }`。不暴露目标账号或内部读者ID。
+- 聊天接口保持 `/reader/social/chats/**`，会话增加 `context: VENUE/STUDY`；STUDY不要求预约，`venueSlug` 可空，接受邀请后才可发送消息。
+- `GET/POST /reader/groups`：本人小组列表／以 `{ title, chatId?, requestKey }` 创建；相同请求键及内容重试返回原小组，改变内容须使用新键。聊天邀请的成员需要自行同意。`POST /reader/groups/join/{token}` 申请加入；`GET /reader/groups/{id}` 查详情。
+- `POST /reader/groups/{id}/request`：受邀成员申请加入；`POST .../approve` 接收 `{ publicId, accept }`，只允许发起人审核已同意申请的成员。
+- `GET .../{id}/plans`：发起人查看真实余位方案，最多10个。`POST .../{id}/select` 接收 `{ version, slug, startsAt, seatIds }`，生成15分钟有效的全员确认方案，期间不占座。`POST .../{id}/confirm` 接收 `{ version }`，最后确认触发单事务整组提交。方案变化返回409；最终余位或成员校验失败返回更新后的 DRAFT 小组及原因，全组不生成预约；已成功方案重复确认返回原结果。
+- `POST .../{id}/leave`：未完成小组成员退出，发起人退出则关闭小组。完成后通过原个人预约接口各自取消或结束。
+- `GET /reader/groups/notifications` 与 `POST .../notifications/{id}/seen`：本人组队通知与已读标记，沿用站内15秒静音轮询。
+- 小组状态 DRAFT/CONFIRMING/BOOKED/CLOSED；小组详情含版本、成员准备及确认状态、可空过期时间、共同空档与座位分配。个人座位预约增加可空 `groupId`，原预约接口兼容。
+
 浏览器和 API 共用一个站点。请求、响应使用 JSON，日期为 `YYYY-MM-DD`，时间戳使用 ISO 8601，展示时以北京时间为准。正常操作返回 200，退出登录返回 204。
 
 ## 会话与错误
@@ -117,3 +132,37 @@
 平台管理员可调用 `DELETE /api/v1/admin/merchants/{id}` 将商家移入回收站，成功返回 204。有尚未结束的已确认服务预约时返回 409 `MERCHANT_HAS_RESERVATIONS`。订单和账号保留，公开预约入口停用，店主及员工后台权限失效。
 
 `POST /api/v1/admin/merchants/{id}/restore` 恢复为 DRAFT、未发布状态。恢复后需重新提交审核。商家列表中的 DELETED 状态表示回收站记录，正常列表默认隐藏。
+
+
+### 搭子活动与每周课表
+
+- `GET /reader/study/profile?week=YYYY-MM-DD`：选本周或下周的周一；不传默认本周。`weekStart: null` 表示该周尚未本人确认，不能参与排期。
+- `PUT /reader/study/profile`：`weekStart` 指定要确认的周，本周、下周分别保存；课程和私人安排仍使用 `busy`。匹配昵称、目标与公开匹配开关为跨周共用资料。
+- `POST /reader/groups`：原字段 `title/chatId/requestKey` 兼容保留；新页面附带 `goal/durationMinutes/weekStart`，一次创建并配置活动。相同请求键重试不会重置确认。
+- 小组响应新增 `activity: {goal,durationMinutes,weekStart,state,version,startsAt,endsAt,conflict}`，状态为 `DRAFT/PROPOSED/CONFIRMED/CANCELLED`；成员新增 `timeConfirmed`。原 `state/version/confirmed` 继续表示座位流程，两个版本不能混用。
+- `POST /reader/groups/{id}/activity/settings`：发起人提交 `{version,goal,durationMinutes,weekStart}`，调整要求并清除旧确认。
+- `POST /reader/groups/{id}/activity/propose`：发起人提交 `{version,startsAt}`，必须在全员共同空档内，结束时间由活动时长计算。
+- `POST /reader/groups/{id}/activity/confirm`、`.../decline`：正式成员提交活动 `{version}`，全员确认后才生成活动安排；最后一次确认重查冲突，失败恢复待排期。
+- `GET /reader/study/arrangements`：仅返回自己的已确定或已取消活动，供个人安排与关联座位合并显示。
+- 现有 `plans/select/confirm` 接口继续处理座位。在已确定活动中只提供起止时间完全一致的座位方案；订座失败或取消座位不取消活动。
+
+全部路径以 `/api/v1` 为前缀，活动修改沿用校园账号、CSRF及小组成员权限；未通过审核的成员看不到共同空闲或活动具体时间。
+
+
+### 商家接待与排队
+
+全部接口以 `/api/v1` 开头。修改操作需CSRF及对应身份；员工仅能操作自己负责的记录。
+
+- 注册 `POST /auth/register` 可附加 `serviceType`、`firstService:{name,durationMinutes,active,priceMode,priceCents}`；两者同时提供时同事务创建。旧调用不传新增字段继续兼容。
+- `GET /owner/service-progress`、`/employee/service-progress` 返回排队配置、本人可管理的接待订单、实时服务进度、队列、服务与员工选择；联系方式仅向有权限的商家端提供。
+- `PUT /owner/queue/config` 接收 `{enabled,mode:'EMPLOYEE'|'SHOP'}`。默认关闭；有未结束号码时不允许切换模式。
+- `POST /{owner|employee}/bookings/{id}/{start|finish|extend|no-show}` 接收 `{version,requestKey,minutes?,confirmedConflict}`；version来自进度的version或订单的executionVersion，重复请求键必须保持内容一致。
+- 延时前 `GET /{owner|employee}/bookings/{id}/extension-preview?minutes=N` 返回版本、预计结束时间及受影响预约。存在影响时延时提交须显式 `confirmedConflict:true`。
+- `GET /public/{slug}/appointment-progress?employeeId=N&startsAt=...` 只返回当日前序预约数、服务中人数、预计时间和距所选时段开始的分钟数，不返回顾客明细。
+- `GET /public/{slug}/queue?serviceId=N&employeeId=N` 返回排队模式、等待人数、服务中人数、预计时间及是否还能取号。按员工模式须选择员工，全店模式忽略员工选择。
+- 校园读者 `POST /reader/queues/{slug}`，商家 `POST /{owner|employee}/queue`：提交 `{serviceId,employeeId?,customerName,contact,requestKey}`，返回号码和随机进度凭证。
+- `POST /{owner|employee}/queue/{id}/call` 叫号；`.../cancel` 取消尚未开始的号码。重复叫号不会重复生成接待订单。
+- `GET /reader/queues`、`POST /reader/queues/{id}/cancel` 仅访问本人号码。`GET /public/queue-tickets/{id}?token=...` 使用随机凭证，只返回进度，不返回联系方式；错误凭证统一404。
+- `GET /reader/service-progress` 返回本人固定预约的动态服务进度，原预约起止时间不变。`GET /reader/service-notices`、`POST /reader/service-notices/{id}/seen` 查看及确认本人延误通知。
+
+服务状态 `LEGACY/WAITING/CALLED/IN_SERVICE/COMPLETED/NO_SHOW` 与原预约状态 `CONFIRMED/CANCELLED` 分开保存。队列状态另含 `CANCELLED/EXPIRED`。新的固定预约需要商家明确完成后才允许评价，历史LEGACY记录保留原时段结束后的评价规则。

@@ -4,9 +4,15 @@ import { useRouter } from 'vue-router'
 import { ApiError, api, dayOf, message, timeRange, today, workspaceFor, type Viewer } from '../api'
 import { reservationStatus, type SeatReservation } from '../library'
 import type { ServiceBooking } from '../campus'
+import QueueTicketCard from '../components/QueueTicketCard.vue'
+import {serviceStates,type QueueTicket,type ServiceProgress} from '../merchant'
+import type { ActivityArrangement } from '../study'
 import SiteHeader from '../components/SiteHeader.vue'
+import AgendaWeek from '../components/ui/AgendaWeek.vue'
 const router = useRouter()
-const seats = ref<SeatReservation[]>([]), services = ref<ServiceBooking[]>([])
+const seats = ref<SeatReservation[]>([]), services = ref<ServiceBooking[]>([]), activities = ref<ActivityArrangement[]>([])
+const queueTickets=ref<QueueTicket[]>([]),serviceProgress=ref<ServiceProgress[]>([])
+const progressById=computed(()=>new Map(serviceProgress.value.map(p=>[p.bookingId,p])))
 const profile = ref<Viewer>()
 const loading = ref(true), busy = ref(false)
 const error = ref(''), notice = ref('')
@@ -18,13 +24,23 @@ const timer = setInterval(() => { now.value = Date.now() }, 30000)
 onUnmounted(() => clearInterval(timer))
 const reviewId = ref(''), rating = ref(5), reviewBody = ref('')
 const agenda = computed(() => [
-  ...seats.value.map(row => ({ id: row.id, kind: 'seat' as const, row, startsAt: row.startsAt, endsAt: row.endsAt,
+  ...seats.value.filter(row => !row.groupId || !activities.value.some(a=>a.id===row.groupId)).map(row => ({ id: row.id, kind: 'seat' as const, row, startsAt: row.startsAt, endsAt: row.endsAt,
     title: row.venueName, detail: row.area + ' · ' + row.seatLabel, status: reservationStatus[row.status],
     live: ['RESERVED', 'ACTIVE'].includes(row.status) && new Date(row.endsAt).getTime() > now.value })),
-  ...services.value.map(row => ({ id: row.id, kind: 'service' as const, row, startsAt: row.startsAt, endsAt: row.endsAt,
-    title: row.serviceName, detail: row.venueName + ' · ' + row.employeeName,
-    status: row.status === 'CANCELLED' ? '已取消' : new Date(row.endsAt).getTime() <= now.value ? '已结束' : new Date(row.startsAt).getTime() <= now.value ? '服务时段内' : '已预约',
-    live: row.status === 'CONFIRMED' && new Date(row.endsAt).getTime() > now.value })),
+  ...services.value.map(original => {
+    const point=progressById.value.get(original.id),row={...original,serviceState:point?.serviceState??original.serviceState}
+    return { id: row.id, kind: 'service' as const, row, startsAt: row.startsAt, endsAt: row.endsAt,
+      title: row.serviceName, detail: row.venueName + ' · ' + row.employeeName,
+      status: row.status==='CANCELLED'?'已取消':point?.unknown?'服务超时，待更新':row.serviceState!=='LEGACY'?serviceStates[row.serviceState]:Date.parse(row.endsAt)<=now.value?'已结束':Date.parse(row.startsAt)<=now.value?'服务时段内':'已预约',
+      live: row.status==='CONFIRMED' && !['COMPLETED','NO_SHOW'].includes(row.serviceState) && (row.serviceState!=='LEGACY'||Date.parse(row.endsAt)>now.value) }
+  }),
+  ...activities.value.map(activity => {
+    const seat=seats.value.find(s=>s.groupId===activity.id)
+    return { id:activity.id,kind:'activity' as const,row:{...activity,seat},startsAt:activity.startsAt,endsAt:activity.endsAt,
+      title:activity.title,detail:seat ? seat.venueName+' · '+seat.seatLabel+'（'+reservationStatus[seat.status]+'）' : '已约定活动时间 · 未预约座位',
+      status:activity.state==='CANCELLED'?'活动已取消':Date.parse(activity.endsAt)<=now.value?'活动已结束':activity.conflict?'时间有冲突，请协商':'活动时间已确定',
+      live:activity.state==='CONFIRMED' && Date.parse(activity.endsAt)>now.value }
+  }),
 ].sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt)))
 const monday = computed(() => {
   const day = new Date(dayOf(new Date(now.value).toISOString()) + 'T00:00:00Z')
@@ -50,13 +66,17 @@ async function load() {
     const me = await api<Viewer>('/auth/me')
     if (me.role !== 'READER') { await router.replace(workspaceFor(me.role)); return }
     profile.value = me
-    const [space, service] = await Promise.allSettled([
-      api<SeatReservation[]>('/reader/reservations'), api<ServiceBooking[]>('/reader/service-bookings'),
+    const [space, service, activity,queues,progress] = await Promise.allSettled([
+      api<SeatReservation[]>('/reader/reservations'), api<ServiceBooking[]>('/reader/service-bookings'), api<ActivityArrangement[]>('/reader/study/arrangements'),api<QueueTicket[]>('/reader/queues'),api<ServiceProgress[]>('/reader/service-progress'),
     ])
     if (space.status === 'fulfilled') seats.value = space.value
     else { seats.value = []; error.value = '座位安排未能加载：' + message(space.reason) }
     if (service.status === 'fulfilled') services.value = service.value
     else { services.value = []; error.value += ' 服务安排未能加载：' + message(service.reason) }
+    if (activity.status === 'fulfilled') activities.value=activity.value
+    else { activities.value=[];error.value+=' 活动安排未能加载：'+message(activity.reason) }
+    if(queues.status==='fulfilled')queueTickets.value=queues.value;else error.value+=' 排队进度暂时无法更新。'
+    if(progress.status==='fulfilled')serviceProgress.value=progress.value;else error.value+=' 服务进度暂时无法更新。'
     if (!services.value.some(row => row.id === detailId.value)) detailId.value = ''
   } catch (issue) {
     if (issue instanceof ApiError && issue.status === 401) await router.replace('/reader/login')
@@ -72,31 +92,42 @@ async function perform(path: string, body?: unknown) {
   } catch (issue) { error.value = message(issue) }
   finally { busy.value = false }
 }
+function refreshProgress(){if(!document.hidden&&!busy.value&&!loading.value){void api<QueueTicket[]>('/reader/queues').then(rows=>{queueTickets.value=rows}).catch(()=>{});void api<ServiceProgress[]>('/reader/service-progress').then(rows=>{serviceProgress.value=rows}).catch(()=>{});void api<ServiceBooking[]>('/reader/service-bookings').then(rows=>{services.value=rows}).catch(()=>{})}}
+const progressTimer=setInterval(refreshProgress,15000);document.addEventListener('visibilitychange',refreshProgress);onUnmounted(()=>{clearInterval(progressTimer);document.removeEventListener('visibilitychange',refreshProgress)})
+async function cancelQueue(id:string){if(!confirm('确认取消排队？'))return;await perform('/reader/queues/'+id+'/cancel')}
+function focusArrangement(id: string) {
+  const element = document.getElementById(id)
+  element?.focus({ preventScroll: true })
+  element?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' })
+}
 void load()
 </script>
 <template>
   <SiteHeader />
   <main id="main" class="content-width page-space agenda-page">
     <div class="panel-heading"><h1>我的安排</h1>
-      <button class="text-button" :disabled="busy || loading" @click="load">刷新安排</button></div>
-    <p v-if="profile" class="muted">所有时间均为北京时间。</p>
-    <p v-if="loading" role="status">正在整理你的安排…</p>
+      <div class="actions"><RouterLink class="button button-small" to="/reader/study">学习搭子与我的组队</RouterLink><button class="text-button" :disabled="busy || loading" @click="load">刷新安排</button></div></div>
+    <p v-if="profile" class="muted">座位预约、服务与组队活动均按北京时间显示。</p>
+    <p v-if="loading" role="status">正在加载安排…</p>
     <p v-if="error" class="notice error" role="alert">{{ error }}</p>
     <p v-if="notice" class="notice success" role="status">{{ notice }}</p>
+    <section v-if="queueTickets.length" class="form-stack"><h2>我的服务排队</h2><QueueTicketCard v-for="q in queueTickets.filter(q=>['WAITING','CALLED','IN_SERVICE'].includes(q.state))" :key="q.id" :ticket="q" can-cancel :busy="busy" @cancel="cancelQueue" /><details v-if="queueTickets.some(q=>!['WAITING','CALLED','IN_SERVICE'].includes(q.state))"><summary>已结束的排队记录</summary><QueueTicketCard v-for="q in queueTickets.filter(q=>!['WAITING','CALLED','IN_SERVICE'].includes(q.state))" :key="q.id" :ticket="q" /></details></section>
     <section v-if="next" class="agenda-next" aria-label="下一项安排">
-      <div><span>{{ Date.parse(next.startsAt) <= now ? '正在进行' : '接下来' }} · {{ next.kind === 'seat' ? '空间预约' : '服务预约' }}</span>
+      <div><span>{{ Date.parse(next.startsAt) <= now ? '正在进行' : '接下来' }} · {{ next.kind === 'seat' ? '空间预约' : next.kind === 'activity' ? '搭子活动' : '服务预约' }}</span>
         <h2>{{ next.title }}</h2><p>{{ next.detail }}</p><strong>{{ dayOf(next.startsAt) }} · {{ timeRange(next) }}</strong></div>
-      <div><p>{{ next.kind === 'seat' ? '按预约时间使用，到馆前即可联系同馆读者。' : '请按约定时间到达服务地点。' }}</p>
+      <div><p>{{ next.kind === 'seat' ? '按预约时间使用，到馆前即可联系同馆读者。' : next.kind === 'activity' ? '按约定时间参加，具体地点请与小组成员确认。' : '请按约定时间到达服务地点。' }}</p>
         <button class="button button-small" @click="showNext">查看这项安排</button></div>
     </section>
     <div class="agenda-periods" role="group" aria-label="日程范围"><button v-for="tab in [{ id: 'today', label: '今天' }, { id: 'week', label: '本周' }, { id: 'all', label: '全部记录' }]" :key="tab.id" class="button button-small" :aria-pressed="period === tab.id" @click="period = tab.id">{{ tab.label }}</button></div>
-    <p v-if="period === 'week'" class="muted">本周从周一开始，按预约开始时间排列。</p>
-    <section v-if="!visible.length && !loading" class="panel agenda-empty"><h2>{{ period === 'all' ? '从一个小安排开始' : '这段时间还没有安排' }}</h2><p class="muted">找一处学习空间，或把日常服务提前约好。</p><div class="actions"><RouterLink class="button button-dark" to="/libraries">找座位</RouterLink><RouterLink class="button button-outline" to="/services">约服务</RouterLink></div></section>
+    <p v-if="period === 'week'" class="muted">本周从周一开始；下方保留预约详情与操作。</p>
+    <AgendaWeek v-if="period === 'week' && visible.length" :items="visible" :week-start="monday" @select="focusArrangement" />
+    <section v-if="!visible.length && !loading" class="panel agenda-empty"><h2>{{ period === 'all' ? '暂无预约记录' : '这段时间没有安排' }}</h2><p class="muted">可以查看开放的座位，或选择校园服务。</p><div class="actions"><RouterLink class="button button-dark" to="/libraries">找座位</RouterLink><RouterLink class="button button-outline" to="/services">约服务</RouterLink></div></section>
     <section v-for="day in groups" :key="day" class="agenda-day" :aria-label="day + ' 的安排'"><h2>{{ day }} <small v-if="day === today()">今天</small></h2>
       <article v-for="item in visible.filter(row => dayOf(row.startsAt) === day)" :key="item.kind + item.id" :id="'arrangement-' + item.kind + item.id" tabindex="-1" class="panel agenda-item" :class="{ 'agenda-live': item.live }">
-        <div class="agenda-time"><strong>{{ timeRange(item) }}</strong><span>{{ item.kind === 'seat' ? '空间预约' : '服务预约' }}</span></div>
+        <div class="agenda-time"><strong>{{ timeRange(item) }}</strong><span>{{ item.kind === 'seat' ? '空间预约' : item.kind === 'activity' ? '搭子活动' : '服务预约' }}</span></div>
         <div class="agenda-description"><h3>{{ item.title }}</h3><p>{{ item.detail }}</p><span class="status" :class="{ live: item.live }">{{ item.status }}</span>
           <p v-if="item.kind === 'service' && item.row.address" class="muted">{{ item.row.address }}</p>
+          <template v-if="item.kind==='service' && progressById.has(item.id)"><p v-if="progressById.get(item.id)!.unknown" class="notice">服务超时，预计时间待商家更新。</p><p v-else-if="progressById.get(item.id)!.estimatedStartAt && !['COMPLETED','NO_SHOW'].includes(progressById.get(item.id)!.serviceState)" class="muted">前面 {{ progressById.get(item.id)!.aheadCount }} 笔待接待预约 · 预计 {{ timeRange({startsAt:progressById.get(item.id)!.estimatedStartAt!,endsAt:progressById.get(item.id)!.estimatedEndAt!}) }}{{ progressById.get(item.id)!.delayed?' · 有延误，原预约时间保留':'' }}</p><p v-if="progressById.get(item.id)!.serviceState==='COMPLETED'" class="muted">服务已完成</p></template>
           <p v-if="item.kind === 'service' && item.row.rating" class="muted">已评价 · {{ item.row.rating }} 星</p>
         </div>
         <div class="actions agenda-actions">
@@ -104,13 +135,22 @@ void load()
             <button v-if="item.row.status === 'RESERVED' && Date.parse(item.startsAt) > now" class="button button-outline" :disabled="busy" @click="perform('/reader/reservations/' + item.id + '/cancel')">取消预约</button>
             <button v-if="item.row.status === 'ACTIVE'" class="button button-outline" :disabled="busy" @click="perform('/reader/reservations/' + item.id + '/finish')">结束使用</button>
             <RouterLink v-if="item.live" class="button button-dark" :to="'/library/' + item.row.slug + '/social'">馆内交流</RouterLink>
+            <RouterLink v-if="item.row.groupId" class="button button-outline" :to="'/reader/groups/'+item.row.groupId">查看预约小组</RouterLink>
           </template>
-          <template v-else>
-            <button v-if="item.live && Date.parse(item.startsAt) > now" class="button button-outline" :disabled="busy" @click="perform('/reader/service-bookings/' + item.id + '/cancel')">取消预约</button>
-            <button v-if="item.row.status === 'CONFIRMED' && Date.parse(item.endsAt) <= now && !item.row.rating" class="button button-outline" @click="reviewId = item.id; reviewBody = ''; rating = 5">评价服务</button>
+          <template v-else-if="item.kind === 'service'">
+            <button v-if="item.live && ['WAITING','LEGACY'].includes(progressById.get(item.id)?.serviceState??item.row.serviceState) && Date.parse(item.startsAt) > now" class="button button-outline" :disabled="busy" @click="perform('/reader/service-bookings/' + item.id + '/cancel')">取消预约</button>
+            <button v-if="item.row.status === 'CONFIRMED' && (progressById.get(item.id)?.serviceState==='COMPLETED'||item.row.serviceState==='COMPLETED'||item.row.serviceState==='LEGACY'&&Date.parse(item.endsAt)<=now) && !item.row.rating" class="button button-outline" @click="reviewId = item.id; reviewBody = ''; rating = 5">评价服务</button>
             <button type="button" class="button button-ghost" :id="'booking-details-toggle-' + item.id"
               :aria-expanded="detailId === item.id" :aria-controls="'booking-details-' + item.id"
               @click="detailId = detailId === item.id ? '' : item.id">{{ detailId === item.id ? '收起详情' : '预约详情' }}</button>
+          </template>
+          <template v-if="item.kind === 'activity'">
+            <RouterLink class="button button-dark" :to="'/reader/groups/'+item.id">查看活动小组</RouterLink>
+            <template v-if="item.row.seat">
+              <button v-if="item.row.seat.status==='RESERVED' && Date.parse(item.row.seat.startsAt)>now" class="button button-outline" :disabled="busy" @click="perform('/reader/reservations/'+item.row.seat.id+'/cancel')">取消我的座位</button>
+              <button v-if="item.row.seat.status==='ACTIVE'" class="button button-outline" :disabled="busy" @click="perform('/reader/reservations/'+item.row.seat.id+'/finish')">结束使用座位</button>
+              <RouterLink v-if="['RESERVED','ACTIVE'].includes(item.row.seat.status) && Date.parse(item.row.seat.endsAt)>now" class="button button-outline" :to="'/library/'+item.row.seat.slug+'/social'">馆内交流</RouterLink>
+            </template>
           </template>
         </div>
         <section v-if="item.kind === 'service'" v-show="detailId === item.id" :id="'booking-details-' + item.id"

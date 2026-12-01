@@ -47,7 +47,7 @@ const selectedSeat = computed(() => props.seats.find(seat => seat.id === props.s
     </div>
     <p v-if="!shown.length" class="notice" role="status">本层没有符合筛选条件的座位，试试切换楼层或取消筛选。</p>
     <div class="map-diagram">
-    <p class="map-note">座位按管理员录入的行列定位；未录入的位置自动排列。通道、入口及窗边装饰为示意。</p>
+    <p class="map-note">座位位置由场馆设置；通道、入口及窗边装饰仅为示意。</p>
     <div class="map-legend"><span><i class="map-key available"></i>{{ purpose === 'contact' ? '可联系预约读者' : '可预约' }}</span><span><i class="map-key selected"></i>已选择</span><span><i class="map-key occupied"></i>{{ purpose === 'contact' ? '暂不可联系' : '已预约' }}</span></div>
     <p class="map-mobile-hint">左右滑动查看整层座位，点击可预约座位进行选择。</p>
     <div class="map-scroll" tabindex="0" aria-label="座位图，可上下左右滚动">

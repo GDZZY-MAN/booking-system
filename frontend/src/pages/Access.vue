@@ -12,6 +12,7 @@ const username = ref('')
 const password = ref('')
 const shopName = ref('')
 const slug = ref('')
+const serviceType=ref(''),serviceName=ref(''),durationMinutes=ref(60),priceMode=ref('INQUIRE'),price=ref<number>()
 const pending = ref(false)
 const error = ref('')
 const inviteToken = computed(() => route.hash.slice(1))
@@ -23,7 +24,7 @@ async function submit() {
   try {
     const credentials = { username: username.value, password: password.value }
     const viewer = props.mode === 'register'
-      ? await api<Viewer>('/auth/register', 'POST', { ...credentials, shopName: shopName.value, slug: slug.value })
+      ? await api<Viewer>('/auth/register', 'POST', { ...credentials, shopName: shopName.value, slug: slug.value,serviceType:serviceType.value,firstService:{name:serviceName.value,durationMinutes:durationMinutes.value,active:true,priceMode:priceMode.value,priceCents:priceMode.value==='FIXED'?Math.round((price.value??0)*100):null} })
       : props.mode === 'invite'
         ? await api<Viewer>('/auth/accept', 'POST', { ...credentials, token: inviteToken.value })
         : await api<Viewer>('/auth/login', 'POST', credentials)
@@ -49,6 +50,8 @@ async function submit() {
       <form v-else class="form-stack" @submit.prevent="submit">
         <template v-if="mode === 'register'">
           <label>店铺名称<input v-model.trim="shopName" maxlength="80" required placeholder="例如 青禾工作室" /></label>
+          <label>经营类型<input v-model.trim="serviceType" required maxlength="30" placeholder="例如 美甲、美发、维修" /></label>
+          <fieldset class="form-stack"><legend>首个服务项目</legend><label>服务名称<input v-model.trim="serviceName" required maxlength="80" placeholder="例如 基础手部护理" /></label><label>服务时长（分钟）<input v-model.number="durationMinutes" type="number" min="1" max="480" required /></label><label>价格方式<select v-model="priceMode" aria-label="价格方式"><option value="INQUIRE">到店咨询</option><option value="FIXED">固定价格</option><option value="FREE">免费</option></select></label><label v-if="priceMode==='FIXED'">价格（元）<input v-model.number="price" type="number" min="0.01" max="21474836.47" step="0.01" required /></label><small class="muted">注册后仍需添加员工、排班并通过入驻审核，才能接收预约。</small></fieldset>
           <label>预约链接标识
             <input v-model.trim="slug" required minlength="3" maxlength="60"
               pattern="[a-z0-9][a-z0-9\-]{1,58}[a-z0-9]" placeholder="qinghe-studio" autocapitalize="none" />

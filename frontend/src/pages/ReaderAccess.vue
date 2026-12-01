@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { api, message, type Viewer } from '../api'
+import { api, message, readerDestination, type Viewer } from '../api'
 import { setSession } from '../session'
 import SiteHeader from '../components/SiteHeader.vue'
 
@@ -12,8 +12,7 @@ const username = ref('')
 const password = ref('')
 const pending = ref(false)
 const error = ref('')
-const next = computed(() => typeof route.query.next === 'string' && /^\/(library|s)\/[a-z0-9-]+$/.test(route.query.next)
-  ? route.query.next : '/reader')
+const next = computed(() => readerDestination(route.query.next))
 async function submit() {
   pending.value = true
   error.value = ''

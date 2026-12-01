@@ -12,11 +12,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class SeatReservations {
     public record Create(long seatId, OffsetDateTime startsAt, UUID requestKey) {}
     public record Reservation(UUID id, String slug, String venueName, String seatLabel, String area,
-                              OffsetDateTime startsAt, OffsetDateTime endsAt, String status, String username) {}
+                              OffsetDateTime startsAt, OffsetDateTime endsAt, String status, String username, UUID groupId) {}
     public record ReaderState(String username) {}
     private record Saved(UUID id, long shopId, long seatId, OffsetDateTime startsAt) {}
     private static final String SELECT = """
-            select r.id, s.slug, s.name as venue_name, r.seat_label, r.area, r.starts_at, r.ends_at, r.status, a.username
+            select r.id, s.slug, s.name as venue_name, r.seat_label, r.area, r.starts_at, r.ends_at, r.status, a.username, r.group_id
             from seat_reservation r join shop s on s.id = r.shop_id join reader_account a on a.id = r.reader_id
             """;
     private final JdbcClient db;

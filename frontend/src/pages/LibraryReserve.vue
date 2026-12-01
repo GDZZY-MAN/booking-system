@@ -133,8 +133,8 @@ void load()
 <template>
   <SiteHeader :reader-login="login" :before-back="receipt ? undefined : back" />
   <main id="main" class="content-width page-space booking-page" :data-step="step" :class="{ 'booking-complete': receipt }">
-    <div class="page-breadcrumb"><RouterLink to="/libraries">所有预约场所</RouterLink></div>
-    <p v-if="loading" role="status">正在加载预约场所…</p>
+    <div class="page-breadcrumb"><RouterLink to="/libraries">全部空间</RouterLink></div>
+    <p v-if="loading" role="status">正在加载场馆…</p>
     <p v-else-if="error" class="notice error" role="alert">{{ error }} <button class="text-button" @click="load">重试</button></p>
     <template v-else-if="venue">
       <img v-if="venue.cover" class="venue-cover detail-cover" :class="{ 'booking-first-step': !receipt }" :src="venue.cover" alt="" />
@@ -188,8 +188,8 @@ void load()
             </div>
           </fieldset>
         </section>
-        <aside class="panel">
-          <h2>本次预约</h2>
+        <aside class="panel library-summary-panel">
+          <h2>预约摘要</h2>
           <p class="muted">北京时间 · 按预约时段使用，无需签到。开始前可取消，使用中可提前结束。</p>
           <details class="compact-details"><summary>预约规则与场所须知</summary>
             <p v-if="venue.rules" class="preserve-lines">{{ venue.rules }}</p>
@@ -200,17 +200,17 @@ void load()
           </section>
           <p v-if="actionError" class="notice error desktop-only" role="alert">{{ actionError }}</p>
           <div class="desktop-only desktop-booking-action" v-if="viewer?.role === 'READER'">
-            <p>读者 {{ viewer.username }}</p><button class="button button-dark" :disabled="!selected || submitting" @click="submit">{{ submitting ? '正在预约…' : '确认选座' }}</button>
+            <p>读者 {{ viewer.username }}</p><button class="button button-dark" :disabled="!selected || submitting" @click="submit">{{ submitting ? '正在预约…' : '确认预约' }}</button>
           </div>
           <div class="desktop-only desktop-booking-action" v-else>
             <p class="muted">登录校园账号后可以预约座位。</p>
-            <button type="button" class="button button-dark" @click="login">{{ selected ? '登录后确认选座' : '校园账号登录' }}</button>
+            <button type="button" class="button button-dark" @click="login">{{ selected ? '登录后确认预约' : '校园账号登录' }}</button>
           </div>
         </aside>
       </div>
       <MobileBookingBar v-if="!receipt" :title="step === 1 ? chosenSlot ? date : '先选择预约时间' : chosenSeat ? chosenSeat.label + ' · ' + chosenSeat.area : '请选择一个可预约座位'"
         :detail="chosenSlot ? timeRange(chosenSlot) + '（北京时间）' : '选择日期和时段后继续选座'"
-        :label="step === 1 ? '下一步 · 选座' : viewer?.role === 'READER' ? '确认选座' : '登录后预约'"
+        :label="step === 1 ? '下一步 · 选座' : viewer?.role === 'READER' ? '确认预约' : '登录后预约'"
         :disabled="step === 1 ? !chosenSlot || loadingSlots || loadingSeats : !selected || loadingSeats"
         :busy="submitting" :error="actionError" @action="step === 1 ? step = 2 : submit()" />
     </template>

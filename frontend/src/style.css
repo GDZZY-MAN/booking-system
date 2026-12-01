@@ -1,30 +1,15 @@
 :root {
-  font-family: "Instrument Sans", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
-  color: var(--ink);
-  background: #edf3fa;
-  font-synthesis: none;
-  --paper: #edf3fa;
-  --white: #fbfdff;
-  --ink: #20354b;
-  --accent: #254b72;
-  --soft: #e2edf8;
-  --accent-light: #c3e2fa;
-  --muted: #52677b;
-  --line: #ccdae8;
-  --red: #a13f53;
-  --accent-bright: #326c9d;
-  --focus: #4386bc;
-  --surface: #eaf1f9;
-  --field: #fbfdff;
-  --field-line: #738ca5;
-  --disabled: #dce4ed;
-  --success: #286453;
-  --success-soft: #e7f4ee;
-  --danger-soft: #fff0f2;
-  --glass: rgba(245, 250, 255, .68);
-  --glass-border: rgba(255, 255, 255, .9);
-  --glass-shadow: 0 4px 18px rgba(32, 64, 100, .05);
-  color-scheme: light;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'PingFang SC', 'Microsoft YaHei UI', sans-serif;
+  color: var(--ink); background: var(--paper); font-synthesis: none; color-scheme: light; font-variant-numeric: tabular-nums;
+  --ink: #17161D; --ink2: #3B3946; --muted: #7D7A89; --faint: #A5A2AE;
+  --paper: #F7F7F4; --white: #FFFFFF; --line: rgba(23,22,29,.09); --line2: rgba(23,22,29,.15);
+  --violet: #6F5CFF; --violet2: #9A8CFF; --violetSoft: #EFECFF; --blue: #6BA8FF;
+  --mint: #2FB98A; --mintSoft: #E5F7F0; --amber: #F5A623; --amberSoft: #FFF3DF; --clay: #E87868;
+  --accent: var(--violet); --soft: var(--violetSoft); --accent-light: #DCD5FF; --accent-bright: var(--violet);
+  --focus: var(--violet); --surface: #F2F1F5; --field: #FFFFFF; --field-line: #C9C6D2; --disabled: #E9E8ED;
+  --success: #1D7A5C; --success-soft: var(--mintSoft); --red: #B54444; --danger-soft: #FDECE9;
+  --glass: #FFFFFF; --glass-border: var(--line); --glass-shadow: 0 1px 2px rgba(23,22,29,.04), 0 8px 24px rgba(23,22,29,.05);
+  --shadow-overlay: 0 20px 60px rgba(23,22,29,.12);
 }
 
 *, *::before, *::after { box-sizing: border-box; }

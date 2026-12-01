@@ -10,6 +10,7 @@
 
 ## 本地运行
 
+新增「学习搭子与组队预约」：各自确认本周课表，按共同目标和空档匹配，双方同意后私聊，2–6人共同确认座位方案并整组提交。支持本地OCR课表截图识别及手动校对。使用与OCR部署见 [学习搭子说明](docs/study.md)。
 
 安装 Docker 和 Docker Compose 2.24.4 或更高版本，把 `.env.example` 复制为 `.env`，将 `POSTGRES_PASSWORD` 换为随机强密码。项目名 `youyue` 已固定，支持中文目录。
 
@@ -41,6 +42,8 @@ mvn.cmd -f backend/pom.xml spring-boot:run
 Windows 本地预览也可以在项目目录运行 `powershell -File scripts/start-preview.ps1 -OpenBrowser`。脚本把前端作为独立后台进程启动，固定使用 `http://127.0.0.1:15173`，重复运行会复用已有预览，并检查后端连接。后端仍按上面的方式启动；预览日志在 `.local/preview-*.log`。电脑重启后需要重新启动本地服务。
 
 手机局域网测试时，在同一 Wi-Fi 或手机热点下运行 `powershell -File scripts/start-preview.ps1 -Port 15174 -ListenAddress <电脑局域网IPv4>`，再用手机访问输出的网址。电脑更换网络后需按新地址重新启动。默认预览仍只监听本机；局域网模式只用于可信网络中的临时测试，正式部署使用 HTTPS。预约与消息的请求键兼容局域网 HTTP，保持安全随机生成和重复提交识别。
+
+商家支持自填经营类型、首个服务项目，以及当天排队、叫号、开始／结束服务和延时提示。使用与验证见 [商家接待与排队](docs/merchant-queue.md)。
 
 ## 一次完整演示
 

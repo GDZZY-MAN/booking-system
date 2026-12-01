@@ -36,3 +36,5 @@ management:
 logging:
   pattern:
     level: "%5p [%X{requestId:-}]"
+booking:
+  ocr-url: ${OCR_URL:http://127.0.0.1:8091}

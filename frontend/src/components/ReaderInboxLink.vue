@@ -3,7 +3,7 @@ import { computed, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, message } from '../api'
 import { session } from '../session'
-import { inboxChats as chats, unreadMessages as count, refreshInbox, syncInbox } from '../readerInbox'
+import { inboxChats as chats, inboxGroups, unreadMessages as count, refreshInbox, syncInbox } from '../readerInbox'
 const route = useRoute()
 const router = useRouter()
 const reader = computed(() => session.value?.role === 'READER')
@@ -26,7 +26,7 @@ function schedule(token: number) {
 watch([() => session.value?.readerId, () => route.path], async ([readerId], previous) => {
   const token = ++version
   clearTimeout(timer)
-  if (!reader.value || readerId !== previous?.[0]) syncInbox([], [])
+  if (!reader.value || readerId !== previous?.[0]) { syncInbox([], []); inboxGroups.value = [] }
   if (reader.value && route.path !== '/reader/messages') { await refresh(token); schedule(token) }
 }, { immediate: true })
 onUnmounted(() => { stopped = true; clearTimeout(timer) })
@@ -51,7 +51,7 @@ async function view() {
 <template>
   <aside v-if="reader && pending().length" class="reader-invitation-prompt" role="region" aria-label="新的聊天邀请" aria-live="polite">
     <p class="reader-invitation-kicker">新的聊天邀请</p>
-    <strong>一位同馆读者想和你聊天</strong>
+    <strong>{{ pending()[0]?.context === 'STUDY' ? '一位学习搭子想和你交流' : '一位同馆读者想和你聊天' }}</strong>
     <small v-if="pending()[0]?.venueName">{{ pending()[0]?.venueName }}</small>
     <small>{{ pending().length > 1 ? '还有 ' + (pending().length - 1) + ' 条邀请等待处理' : '邀请会一直保留，等你决定。' }}</small>
     <p v-if="error" class="notice error" role="alert">{{ error }}</p>

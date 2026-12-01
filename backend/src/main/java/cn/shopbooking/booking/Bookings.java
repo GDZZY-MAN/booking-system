@@ -23,16 +23,16 @@ public class Bookings {
                          String customerName, String contact, UUID requestKey) {}
     public record Order(UUID id, long serviceId, long employeeId, String serviceName, String employeeName,
                         OffsetDateTime startsAt, OffsetDateTime endsAt, String customerName, String contact,
-                        String status) {}
+                        String status,String serviceState,int executionVersion,OffsetDateTime actualStartedAt,OffsetDateTime actualEndedAt,OffsetDateTime expectedEndAt,String source) {}
     public record Receipt(UUID id, String serviceName, String employeeName, OffsetDateTime startsAt,
                           OffsetDateTime endsAt, String status) {}
     public record MyBooking(UUID id, String slug, String venueName, String serviceName, String employeeName,
-                            OffsetDateTime startsAt, OffsetDateTime endsAt, String status, String address, Integer rating) {}
+                            OffsetDateTime startsAt, OffsetDateTime endsAt, String status, String address, Integer rating,String serviceState,OffsetDateTime actualStartedAt,OffsetDateTime actualEndedAt,OffsetDateTime expectedEndAt) {}
     public record Review(int rating, String body) {}
     public record PublicReview(int rating, String body, OffsetDateTime createdAt, String serviceName) {}
     private static final String ORDER_FIELDS = """
             id, service_id, employee_id, service_name, employee_name,
-            starts_at, ends_at, customer_name, contact, status
+            starts_at, ends_at, customer_name, contact, status,service_state,execution_version,actual_started_at,actual_ended_at,expected_end_at,source
             """;
     private static final ZoneId SHOP_ZONE = ZoneId.of("Asia/Shanghai");
     private static final int BOOKING_DAYS = 30;
@@ -42,8 +42,10 @@ public class Bookings {
     private final ShopService shops;
     private final ScheduleService schedules;
     private final Clock clock;
+    private final MerchantFlow flow;
 
-    public Bookings(JdbcClient db, ShopService shops, ScheduleService schedules, Clock clock) {
+    public Bookings(JdbcClient db, ShopService shops, ScheduleService schedules, Clock clock,MerchantFlow flow) {
+        this.flow=flow;
         this.db = db;
         this.shops = shops;
         this.schedules = schedules;
@@ -59,14 +61,16 @@ public class Bookings {
         validateDay(day, now.toLocalDate());
         var reserved = db.sql("""
                 select starts_at, ends_at from booking
-                where employee_id = ? and status = 'CONFIRMED' and starts_at < ? and ends_at > ?
+                where employee_id = ? and status = 'CONFIRMED' and service_state not in ('COMPLETED','NO_SHOW') and starts_at < ? and ends_at > ?
                 """).params(employeeId, atMinute(day, 1440), atMinute(day, 0)).query(Slot.class).list();
+        reserved=new ArrayList<>(reserved);reserved.addAll(flow.executionBlocks(shop.id(),employeeId,day));
+        final var occupied=reserved;
         List<Slot> result = new ArrayList<>();
         for (var shift : schedules.shiftsFor(employeeId, day)) {
             for (int minute = shift.startMinute(); minute + service.durationMinutes() <= shift.endMinute(); minute += STEP_MINUTES) {
                 var start = atMinute(day, minute);
                 var end = start.plusMinutes(service.durationMinutes());
-                if (start.isAfter(now) && reserved.stream().noneMatch(slot ->
+                if (start.isAfter(now) && occupied.stream().noneMatch(slot ->
                         start.isBefore(slot.endsAt()) && end.isAfter(slot.startsAt()))) {
                     result.add(new Slot(start, end));
                 }
@@ -119,6 +123,7 @@ public class Bookings {
                                 && minute + service.durationMinutes() <= shift.endMinute())) {
             throw ApiException.conflict("SLOT_UNAVAILABLE", "这个时段已不可预约，请重新选择。");
         }
+        flow.requireAvailable(shop.id(),employee.id(),start,start.plusMinutes(service.durationMinutes()));
         Order order = db.sql("""
                 insert into booking(id, shop_id, employee_id, service_id, service_name, employee_name,
                     starts_at, ends_at, customer_name, contact, status, request_key, reader_id)
@@ -132,19 +137,21 @@ public class Bookings {
     public List<MyBooking> mine(long reader) {
         return db.sql("""
                 select o.id, s.slug, s.name as venue_name, o.service_name, o.employee_name, o.starts_at, o.ends_at,
-                    o.status, coalesce(nullif(p.address, ''), b.address, '') as address, r.rating
+                    o.status,o.service_state,o.actual_started_at,o.actual_ended_at,o.expected_end_at, coalesce(nullif(p.address, ''), b.address, '') as address, r.rating
                 from booking o join shop s on s.id = o.shop_id
                 left join campus_profile p on p.shop_id = s.id
                 left join shop_branding b on b.shop_id = s.id and b.published
                 left join service_review r on r.booking_id = o.id
-                where o.reader_id = ? order by o.starts_at, o.id
+                where o.reader_id = ? and o.source='APPOINTMENT' order by o.starts_at, o.id
                 """).param(reader).query(MyBooking.class).list();
     }
 
     @Transactional
     public void cancelByReader(long reader, UUID id) {
+        var target=db.sql("select shop_id from booking where id=? and reader_id=?").params(id,reader).query(Long.class).optional().orElseThrow(()->ApiException.missing("预约不存在。"));
+        shops.lockConfiguration(target);
         int changed = db.sql("""
-                update booking set status = 'CANCELLED' where id = ? and reader_id = ? and starts_at > ? and status = 'CONFIRMED'
+                update booking set status = 'CANCELLED',execution_version=execution_version+1 where id = ? and reader_id = ? and starts_at > ? and status = 'CONFIRMED' and service_state in ('WAITING','LEGACY')
                 """).params(id, reader, now()).update();
         if (changed != 1) throw ApiException.conflict("CANNOT_CANCEL", "仅能取消自己尚未开始的服务预约，请刷新安排。");
     }
@@ -155,7 +162,7 @@ public class Bookings {
         if (input.rating() < 1 || input.rating() > 5) throw ApiException.invalid("请选择 1–5 星评分。");
         var order = db.sql("select " + ORDER_FIELDS + " from booking where id = ? and reader_id = ? for update")
                 .params(id, reader).query(Order.class).optional().orElseThrow(() -> ApiException.missing("预约不存在。"));
-        if (!order.status().equals("CONFIRMED") || order.endsAt().isAfter(now())) {
+        if (!order.status().equals("CONFIRMED") || !(order.serviceState().equals("COMPLETED") || order.serviceState().equals("LEGACY") && !order.endsAt().isAfter(now()))) {
             throw ApiException.conflict("REVIEW_NOT_READY", "服务结束后才能评价，已取消的预约不能评价。");
         }
         if (db.sql("insert into service_review(booking_id, rating, body, created_at) values (?, ?, ?, ?) on conflict do nothing")
@@ -197,10 +204,13 @@ public class Bookings {
         return statement.query(Order.class).list();
     }
 
+    @Transactional
     public Order cancel(long shopId, UUID id) {
-        return db.sql("update booking set status = 'CANCELLED' where shop_id = ? and id = ? returning " + ORDER_FIELDS)
-                .params(shopId, id).query(Order.class).optional()
-                .orElseThrow(() -> ApiException.missing("预约不存在。"));
+        shops.lockConfiguration(shopId);
+        var old=db.sql("select "+ORDER_FIELDS+" from booking where shop_id=? and id=?").params(shopId,id).query(Order.class).optional().orElseThrow(()->ApiException.missing("预约不存在。"));
+        if(old.serviceState().equals("IN_SERVICE")||old.serviceState().equals("COMPLETED"))throw ApiException.conflict("CANNOT_CANCEL","进行中或已完成的服务不能取消，请使用结束服务。");
+        if(db.sql("select source from booking where id=?").param(id).query(String.class).single().equals("QUEUE"))throw ApiException.conflict("QUEUE_ORDER","排队订单请在排队管理中取消号码。");
+        return db.sql("update booking set status='CANCELLED',execution_version=execution_version+1 where shop_id=? and id=? returning "+ORDER_FIELDS).params(shopId,id).query(Order.class).single();
     }
 
     private ScheduleService.Member requireEligible(long shopId, long serviceId, long employeeId) {

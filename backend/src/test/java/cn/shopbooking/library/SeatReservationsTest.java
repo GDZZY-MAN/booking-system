@@ -78,6 +78,7 @@ class SeatReservationsTest {
     @Autowired cn.shopbooking.shop.ShopService shops;
     @Autowired cn.shopbooking.schedule.ScheduleService schedules;
     @Autowired cn.shopbooking.booking.Bookings bookings;
+    @Autowired cn.shopbooking.booking.MerchantFlow merchantFlow;
     @Autowired cn.shopbooking.shop.Campus campus;
     @Autowired cn.shopbooking.shop.PlatformOperations platform;
     @Autowired cn.shopbooking.account.PlatformAdmins admins;
@@ -209,7 +210,10 @@ class SeatReservationsTest {
         assertThrows(ApiException.class, () -> bookings.cancelByReader(b, owned.id()));
         var review = new cn.shopbooking.booking.Bookings.Review(4, "拍摄流程清楚，按时开始。");
         assertThrows(ApiException.class, () -> bookings.review(a, owned.id(), review));
+        clock.at("2034-06-01T01:00:00Z");
+        merchantFlow.action(owner,owned.id(),"start",new cn.shopbooking.booking.MerchantFlow.Action(1,UUID.randomUUID(),null,false));
         clock.at("2034-06-01T01:30:00Z");
+        merchantFlow.action(owner,owned.id(),"finish",new cn.shopbooking.booking.MerchantFlow.Action(2,UUID.randomUUID(),null,false));
         assertThrows(ApiException.class, () -> bookings.cancelByReader(a, owned.id()));
         assertThrows(ApiException.class, () -> bookings.review(b, owned.id(), review));
         bookings.review(a, owned.id(), review);

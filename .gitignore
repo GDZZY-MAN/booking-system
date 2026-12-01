@@ -4,6 +4,8 @@
 node_modules/
 dist/
 target/
+__pycache__/
+*.py[cod]
 backups/
 .local/
 *.log

@@ -23,7 +23,7 @@ public class ReaderSocial {
     public record Notice(UUID id, String kind, OffsetDateTime createdAt, boolean acknowledged) {}
     public record SentNotice(UUID id, String kind, String seatLabel, OffsetDateTime createdAt, boolean acknowledged) {}
     public record Chat(UUID id, String status, String resolutionReason, boolean incoming, String nickname, long unread,
-                       String venueSlug, String venueName) {}
+                       String venueSlug, String venueName, String context) {}
     public record Message(long id, String body, boolean mine, OffsetDateTime createdAt) {}
     public record Send(String body, UUID requestKey) {}
     private record Occupant(UUID id, long readerId, long seatId, long shopId, OffsetDateTime startsAt, OffsetDateTime endsAt) {}
@@ -212,13 +212,13 @@ public class ReaderSocial {
         lifecycle.lock();
         return db.sql("""
                 select c.id, c.status, c.resolution_reason, c.recipient_id = :reader as incoming,
-                    case when c.status in ('ACCEPTED', 'CLOSED') then coalesce(p.nickname, '同馆读者')
+                    case when c.status in ('ACCEPTED', 'CLOSED') or c.context = 'STUDY' then coalesce(p.nickname, '同馆读者')
                     else '同馆读者' end as nickname,
                     (select count(*) from reader_chat_message m where m.chat_id = c.id and m.sender_id <> :reader
                         and m.id > case when c.sender_id = :reader then c.sender_seen else c.recipient_seen end) as unread,
-                    s.slug as venue_slug, s.name as venue_name
-                from reader_chat c join seat_reservation source on source.id = c.sender_reservation
-                join shop s on s.id = source.shop_id left join reader_social_preferences p on
+                    s.slug as venue_slug, coalesce(s.name, '学习搭子') as venue_name, c.context
+                from reader_chat c left join seat_reservation source on source.id = c.sender_reservation
+                left join shop s on s.id = source.shop_id left join reader_social_preferences p on
                     p.reader_id = case when c.sender_id = :reader then c.recipient_id else c.sender_id end
                 where c.sender_id = :reader or c.recipient_id = :reader order by c.created_at desc, c.id limit 100
                 """).param("reader", reader).query(Chat.class).list();
@@ -242,6 +242,8 @@ public class ReaderSocial {
                     throw ApiException.conflict("INVITATION_FINISHED", "邀请状态已变化，请刷新。");
                 }
                 if (blocked(chat.senderId(), chat.recipientId())) throw ApiException.conflict("CHAT_CLOSED", "会话已结束。");
+                if (!db.sql("select exists(select 1 from reader_account where id=? and enabled)").param(chat.senderId()).query(Boolean.class).single())
+                    throw ApiException.conflict("CONTACT_UNAVAILABLE", "对方账号暂不可联系。");
                 if (action.equals("accept")) {
                     updateOutcome(id, "ACCEPTED", null, null);
                 } else {

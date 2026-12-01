@@ -85,8 +85,9 @@ public class PlatformOperations {
     public void archiveMerchant(long id, String actor) {
         requireMerchant(id); shops.lockConfiguration(id);
         if (shops.get(id).merchantState().equals("DELETED")) return;
-        int count = db.sql("select count(*) from booking where shop_id = ? and status = 'CONFIRMED' and ends_at > ?")
+        int count = db.sql("select count(*) from booking where shop_id = ? and status = 'CONFIRMED' and service_state not in ('COMPLETED','NO_SHOW') and (ends_at > ? or service_state='IN_SERVICE')")
                 .params(id, lifecycle.now()).query(Integer.class).single();
+        count+=db.sql("select count(*) from queue_ticket where shop_id=? and state in ('WAITING','CALLED','IN_SERVICE')").param(id).query(Integer.class).single();
         if (count > 0) throw ApiException.conflict("MERCHANT_HAS_RESERVATIONS", "还有 " + count + " 笔未结束预约，请先处理或等其结束后再删除。");
         db.sql("update shop set published = false, merchant_state = 'DELETED' where id = ?").param(id).update();
         db.sql("delete from employee_invite where employee_id in (select id from employee where shop_id = ?)").param(id).update();
