@@ -4,6 +4,8 @@ import { useRoute, useRouter } from 'vue-router'
 import Brand from './Brand.vue'
 import BackButton from './BackButton.vue'
 import ActionMenu from './ActionMenu.vue'
+import ThemePicker from './ThemePicker.vue'
+import ThemeOptions from './ThemeOptions.vue'
 import { message, workspaceFor, readerDestination } from '../api'
 import { session, signOut } from '../session'
 import { unreadMessages } from '../readerInbox'
@@ -14,8 +16,8 @@ const route = useRoute(), router = useRouter()
 const mobile = useMobile()
 const pageTitle = computed(() => props.title || (props.context ? props.context === 'admin' ? '平台管理' : '工作台' :
   ({ '/libraries': '找座位', '/services': '约服务', '/reader': '我的安排', '/reader/study': '学习搭子', '/reader/messages': '消息与聊天', '/reader/login': '校园账号登录', '/reader/register': '注册校园账号' } as Record<string, string>)[route.path]
-  || (route.path.startsWith('/reader/groups/') ? '小组约时间' : '')
-  || (route.path.startsWith('/library/') ? route.path.endsWith('/social') ? '同馆交流' : '空间预约' : route.path.startsWith('/s/') ? '服务预约' : '有约')))
+  || (route.path.startsWith('/reader/groups/') ? '小组约时间' : route.path.startsWith('/reader/recruitments/') ? '学习小组招募' : '')
+  || (route.path.startsWith('/library/') ? route.path.endsWith('/social') ? '同馆交流' : '空间预约' : route.path.startsWith('/s/') ? '服务预约' : '时宜')))
 const busy = ref(false), error = ref('')
 const workspaceNames = { OWNER: '商家工作台', EMPLOYEE: '员工工作台', ADMIN: '平台管理', READER: '我的安排' }
 const active = computed(() => route.path.startsWith('/library') ? '/libraries'
@@ -39,6 +41,8 @@ async function logout() {
           :key="item.to" class="button button-small" :to="item.to" :aria-current="active === item.to ? 'page' : undefined" @click.capture="route.path === '/' && item.to !== '/' && requestCloud($event, '/', item.to)">{{ item.label }}</RouterLink>
       </nav>
       <div class="header-account">
+        <ThemePicker class="desktop-only" />
+        <ThemePicker v-if="!session && context" class="mobile-only" />
         <template v-if="session">
           <RouterLink v-if="session.role === 'READER'" class="button button-small" to="/reader/messages">消息 <span v-if="unreadMessages" class="unread-badge">{{ unreadMessages }}</span></RouterLink>
           <RouterLink v-else-if="!context" class="button button-small workspace-jump" :to="workspaceFor(session.role)">{{ workspaceNames[session.role] }}</RouterLink>
@@ -54,6 +58,7 @@ async function logout() {
             <RouterLink v-if="!context" class="mobile-only" to="/login">商家 / 员工登录</RouterLink>
             <RouterLink v-if="!context" class="mobile-only" to="/register">商家注册入驻</RouterLink>
             <button type="button" :disabled="busy" @click="logout">退出登录</button>
+            <ThemeOptions class="mobile-only" />
           </ActionMenu>
         </template>
         <template v-else-if="!context">
@@ -65,6 +70,7 @@ async function logout() {
             <button v-if="readerLogin" type="button" @click="readerLogin">校园账号登录</button>
             <RouterLink v-else :to="loginTarget">校园账号登录</RouterLink>
             <RouterLink to="/login">商家 / 员工登录</RouterLink><RouterLink to="/register">商家注册入驻</RouterLink>
+            <ThemeOptions />
           </ActionMenu>
         </template>
         <ActionMenu v-if="!context" label="商家入口" class="desktop-only">

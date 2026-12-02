@@ -60,6 +60,7 @@ public class OwnerController {
         if (input.published() == null) {
             throw ApiException.invalid("请选择是否发布。");
         }
+        if (input.published() && !shops.get(viewer.shopId()).setupComplete()) throw ApiException.conflict("SETUP_INCOMPLETE", "请先保存店铺名称和预约链接。");
         return platform.submit(viewer.shopId(), input.published());
     }
 

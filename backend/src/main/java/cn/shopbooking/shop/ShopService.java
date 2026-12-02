@@ -9,9 +9,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class ShopService {
-    public record Shop(long id, String slug, String name, String description, boolean published, String resourceKind, String merchantState, String reviewNote) {}
+    public record Shop(long id, String slug, String name, String description, boolean published, String resourceKind, String merchantState, String reviewNote, boolean setupComplete) {}
     public record Offering(long id, String name, int durationMinutes, boolean active, String priceMode, Integer priceCents) {}
-    public record Details(String name, String description) {}
+    public record Details(String name, String description, String slug) { public Details(String name, String description) { this(name, description, null); } }
     public record OfferingInput(String name, int durationMinutes, Boolean active, String priceMode, Integer priceCents) {
         public OfferingInput(String name, int durationMinutes, Boolean active) {
             this(name, durationMinutes, active, "INQUIRE", null);
@@ -74,8 +74,12 @@ public class ShopService {
             throw ApiException.invalid("店铺介绍限 500 个字符。");
         }
         lockConfiguration(shopId);
-        db.sql("update shop set name = ?, description = ? where id = ?")
-                .params(name, description, shopId).update();
+        var current = get(shopId);
+        String slug = input.slug() == null ? current.slug() : input.slug();
+        if (!slug.matches("[a-z0-9][a-z0-9-]{1,58}[a-z0-9]")) throw ApiException.invalid("预约链接标识须为 3–60 位小写字母、数字或连字符。");
+        if (current.setupComplete() && !slug.equals(current.slug())) throw ApiException.conflict("LINK_FIXED", "已有预约链接不能修改。");
+        db.sql("update shop set name = ?, description = ?, slug = ?, setup_complete = true where id = ?")
+                .params(name, description, slug, shopId).update();
         return get(shopId);
     }
 

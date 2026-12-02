@@ -135,7 +135,7 @@ void load()
             </label>
             <button disabled class="button button-dark">确认预约</button>
           </div>
-          <footer class="store-credit">由有约提供预约服务</footer>
+          <footer class="store-credit">由时宜提供预约服务</footer>
         </div>
       </section>
     </div>

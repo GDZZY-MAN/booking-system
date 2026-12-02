@@ -5,7 +5,7 @@ export interface LibrarySettings { published: boolean; openMinute: number; close
 export interface Venue extends LibrarySettings, Pick<Discovery, 'spaceType' | 'quietLevel' | 'address' | 'rules'> {
   shopId: number; slug: string; name: string; description: string; cover: string; seatCount: number; windowCount: number; powerCount: number; floors: string
 }
-export interface Seat {
+export interface Seat { aisle?: boolean;
   id: number; label: string; area: string; nearWindow: boolean; powerOutlet: boolean; active: boolean; available?: boolean
   floor?: number | null; mapRow?: number | null; mapColumn?: number | null
 }

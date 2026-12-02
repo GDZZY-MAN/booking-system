@@ -4,7 +4,10 @@ export interface StudyProfile { publicId: string | null; nickname: string; goals
 export interface Candidate { publicId: string; nickname: string; goals: string[]; reasons: string[]; common: Slot[]; chatId: string | null; chatStatus: string | null }
 export interface GroupMember { publicId: string; nickname: string; state: 'PENDING' | 'JOINED'; mine: boolean; confirmed: boolean; timetableReady: boolean; hasReservation: boolean; enabled: boolean; requested: boolean; timeConfirmed: boolean }
 export interface Assignment extends Slot { publicId: string; nickname: string; seatId: number; seatLabel: string; slug: string; venueName: string }
-export interface StudyGroup { id: string; title: string; state: 'DRAFT' | 'CONFIRMING' | 'BOOKED' | 'CLOSED'; version: number; expiresAt: string | null; notice: string; owner: boolean; joinToken: string | null; members: GroupMember[]; common: Slot[]; assignments: Assignment[]; activity: GroupActivity }
+export interface Recruitment { description: string; startsAt: string; endsAt: string; capacity: number; state: 'OPEN' | 'PAUSED'; version: number }
+export interface RecruitCard extends Omit<Recruitment, 'state'> { id: string; title: string; goal: string; joined: number; state: 'OPEN' | 'PAUSED' | 'FULL' | 'CLOSED'; nickname: string; owner: boolean; membership: string; available: boolean; scheduleMatches: boolean; scheduleWarnings: string[] }
+export const recruitStates = { OPEN: '招募中', PAUSED: '已暂停招募', FULL: '人数已满', CLOSED: '招募已结束' }
+export interface StudyGroup { id: string; title: string; state: 'DRAFT' | 'CONFIRMING' | 'BOOKED' | 'CLOSED'; version: number; expiresAt: string | null; notice: string; owner: boolean; joinToken: string | null; members: GroupMember[]; common: Slot[]; assignments: Assignment[]; activity: GroupActivity; kind: 'PARTNER' | 'FRIENDS'; recruitment: Recruitment | null; scheduleWarnings: string[] }
 export interface GroupPlan extends Slot { slug: string; venueName: string; seatIds: number[]; seatLabels: string[]; placement: string; distance: number }
 export interface GroupNotification { id: number; groupId: string; body: string; seen: boolean; createdAt: string }
 export const groupStates = { DRAFT: '约时间与安排活动', CONFIRMING: '等待确认座位', BOOKED: '整组预约成功', CLOSED: '已关闭' }

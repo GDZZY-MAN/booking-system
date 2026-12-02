@@ -6,6 +6,13 @@ import { installCloudNavigation } from './cloudNavigation'
 import './style.css'
 import './mobile.css'
 import './lumen.css'
+import './themes.css'
+import './night-surfaces.css'
+import './theme-layout.css'
+import './scene-layout.css'
+import { initializeTheme } from './theme'
+
+initializeTheme()
 
 
 declare module 'vue-router' {
@@ -37,6 +44,7 @@ const router = createRouter({
     { path: '/reader', component: () => import('./pages/Reader.vue'), meta: { background: 'public' } },
     { path: '/reader/study', component: () => import('./pages/Study.vue'), meta: { background: 'public' } },
     { path: '/queue/:id', component: () => import('./pages/QueueProgress.vue') },
+    { path: '/reader/recruitments/:id', component: () => import('./pages/RecruitmentDetail.vue') },
     { path: '/reader/groups/:id', component: () => import('./pages/StudyGroup.vue') },
     { path: '/reader/messages', component: () => import('./pages/Messages.vue') },
     { path: '/library/:slug/social', component: () => import('./pages/SeatSocial.vue'), props: true },

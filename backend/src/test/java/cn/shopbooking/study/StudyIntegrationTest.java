@@ -36,7 +36,7 @@ class StudyIntegrationTest {
         public ZoneId getZone(){return ZoneOffset.UTC;}public Clock withZone(ZoneId z){return Clock.fixed(instant,z);}public Instant instant(){return instant;}
     }
     @TestConfiguration static class TimeConfig {@Bean @Primary MutableClock studyClock(){return new MutableClock();}}
-    @Autowired StudyPartners study;@Autowired StudyGroups groups;@Autowired Libraries libraries;@Autowired SeatReservations seats;
+    @Autowired StudyRecruitments recruitment;@Autowired StudyPartners study;@Autowired StudyGroups groups;@Autowired Libraries libraries;@Autowired SeatReservations seats;
     @Autowired PlatformOperations platform;@Autowired ReaderSocial social;@Autowired JdbcClient db;@Autowired MutableClock clock;
     @BeforeEach void resetClock(){clock.instant=Instant.parse("2030-06-03T00:00:00Z");db.sql("update library set published=false").update();}
     long reader(String goal) {
@@ -147,12 +147,13 @@ class StudyIntegrationTest {
         study.save(b,new StudyPartners.Profile(p.publicId(),p.nickname(),p.goals(),p.venueSlugs(),false,study.week(),480,1320,List.of(new StudyPartners.Busy(1,540,600,"PERSONAL","临时有事"))));
         var saved=groups.get(a,g.id());assertEquals("CONFIRMED",saved.activity().state());assertTrue(saved.activity().conflict());assertEquals(1,groups.arrangements(a).size());
     }
-    @Test void decliningOrChangingRequirementsClearsEveryTimeConfirmation() {
+    @Test void decliningPreservesOthersAndChangingDurationClearsEveryConfirmation() {
         long a=reader("讨论"),b=reader("讨论");var g=propose(a,group(a,b));groups.confirmTime(a,g.id(),g.activity().version());
-        var reset=groups.declineTime(b,g.id(),g.activity().version());assertEquals("DRAFT",reset.activity().state());assertNull(reset.activity().startsAt());
-        assertTrue(reset.members().stream().noneMatch(StudyGroups.Member::timeConfirmed));
-        final var previous=g;assertThrows(ApiException.class,()->groups.confirmTime(a,previous.id(),previous.activity().version()));
+        var reset=groups.declineTime(b,g.id(),g.activity().version());assertEquals("PROPOSED",reset.activity().state());assertNotNull(reset.activity().startsAt());
+        assertTrue(reset.members().stream().filter(StudyGroups.Member::mine).findFirst().orElseThrow().timeConfirmed());
+        assertEquals("CONFIRMED",groups.confirmTime(b,g.id(),reset.activity().version()).activity().state());
         var changed=groups.settings(a,g.id(),new StudyGroups.ActivitySettings(reset.activity().version(),"小组讨论",90,study.week()));assertEquals(90,changed.activity().durationMinutes());
+        assertTrue(changed.members().stream().noneMatch(StudyGroups.Member::timeConfirmed));
     }
     @Test void confirmedTimeCanBookSeatsAndCancellingSeatKeepsActivity() {
         venue();long a=reader("学习"),b=reader("学习");var g=propose(a,group(a,b));groups.confirmTime(a,g.id(),g.activity().version());g=groups.confirmTime(b,g.id(),g.activity().version());
@@ -165,10 +166,36 @@ class StudyIntegrationTest {
         long a=reader("学习"),b=reader("学习");var g=propose(a,group(a,b));groups.confirmTime(a,g.id(),g.activity().version());var done=groups.confirmTime(b,g.id(),g.activity().version());
         groups.leave(a,g.id());assertEquals("CANCELLED",groups.arrangements(a).getFirst().state());assertTrue(TimeWindows.contains(study.free(a),done.activity().startsAt(),done.activity().endsAt()));
     }
-    @Test void overlappingGroupsCannotBothConfirmForTheSameMembers() {
+    @Test void overlappingTimeAgreementsAreAdvisoryAndNeverCreateSeatBookings() {
         long a=reader("学习"),b=reader("学习");var one=propose(a,group(a,b));var two=propose(a,group(a,b));
         groups.confirmTime(a,one.id(),one.activity().version());groups.confirmTime(a,two.id(),two.activity().version());groups.confirmTime(b,one.id(),one.activity().version());
-        assertEquals("DRAFT",groups.confirmTime(b,two.id(),two.activity().version()).activity().state());assertEquals(1,groups.arrangements(a).size());
+        var done=groups.confirmTime(b,two.id(),two.activity().version());assertEquals("CONFIRMED",done.activity().state());assertTrue(done.activity().conflict());assertEquals(2,groups.arrangements(a).size());assertEquals(0,booked(two.id()));
+    }
+
+    @Test void singleMemberCanConfirmAndMembershipChangesPreserveExistingAnswers() {
+        long a=reader("六级"),b=reader("六级"),c=reader("六级");
+        var start=OffsetDateTime.parse("2030-06-04T10:00:00+08:00");
+        var g=recruitment.publish(a,recruitmentInput(UUID.randomUUID(),0,"逐个确认",start,3));UUID id=g.id();int version=g.activity().version();
+        g=groups.confirmTime(a,id,version);assertEquals("PROPOSED",g.activity().state());assertFalse(g.activity().conflict());assertTrue(g.members().getFirst().timeConfirmed());
+        groups.applyRecruit(b,id,1);groups.applyRecruit(c,id,1);
+        g=groups.approve(a,id,study.publicId(b),true);assertEquals(version,g.activity().version());assertTrue(g.members().stream().filter(StudyGroups.Member::mine).findFirst().orElseThrow().timeConfirmed());
+        g=groups.confirmTime(b,id,version);assertEquals("CONFIRMED",g.activity().state());assertEquals("OPEN",g.recruitment().state());
+        g=groups.approve(a,id,study.publicId(c),true);assertEquals("PROPOSED",g.activity().state());assertEquals(2,g.members().stream().filter(StudyGroups.Member::timeConfirmed).count());
+        g=groups.confirmTime(c,id,version);assertEquals("CONFIRMED",g.activity().state());
+        g=groups.declineTime(b,id,version);assertEquals("PROPOSED",g.activity().state());assertEquals(2,g.members().stream().filter(StudyGroups.Member::timeConfirmed).count());
+        groups.leave(b,id);assertEquals("CONFIRMED",groups.get(a,id).activity().state());
+        groups.leave(c,id);g=groups.get(a,id);assertEquals("PROPOSED",g.activity().state());assertTrue(g.members().getFirst().timeConfirmed());assertEquals(0,booked(id));
+    }
+
+    @Test void recruitmentCopyAndStatusEditsPreserveConfirmationsAndPendingApplications() {
+        long a=reader("六级"),b=reader("六级"),c=reader("六级");var start=OffsetDateTime.parse("2030-06-04T10:00:00+08:00");
+        var g=recruitment.publish(a,recruitmentInput(UUID.randomUUID(),0,"原介绍",start,3));UUID id=g.id();
+        groups.applyRecruit(b,id,1);groups.approve(a,id,study.publicId(b),true);groups.applyRecruit(c,id,1);
+        int version=g.activity().version();groups.confirmTime(a,id,version);groups.confirmTime(b,id,version);
+        g=recruitment.update(a,id,new StudyRecruitments.Input(null,1,"新标题","新目标","新介绍",start,start.plusHours(1),4));
+        assertEquals(version,g.activity().version());assertEquals("CONFIRMED",g.activity().state());assertEquals(2,g.members().stream().filter(StudyGroups.Member::timeConfirmed).count());
+        g=recruitment.status(a,id,new StudyRecruitments.Status(2,false));assertEquals("CONFIRMED",g.activity().state());
+        g=groups.approve(a,id,study.publicId(c),true);assertEquals("PROPOSED",g.activity().state());assertEquals(2,g.members().stream().filter(StudyGroups.Member::timeConfirmed).count());
     }
 
     @Test void configuredCreateRetriesDoNotResetAgreementsAndChangedRequestsAreRejected() {
@@ -190,4 +217,105 @@ class StudyIntegrationTest {
         groups.join(c,g.joinToken());groups.approve(a,g.id(),study.publicId(c),false);assertEquals("CONFIRMED",groups.get(a,g.id()).activity().state());
     }
 
+
+    StudyRecruitments.Input recruitmentInput(UUID key,int version,String title,OffsetDateTime start,int capacity) {
+        return new StudyRecruitments.Input(key,version,title,"六级","一起练习，不填写联系方式",start,start.plusHours(1),capacity);
+    }
+    @Test void recruitmentIsPrivateUntilPublishedAndLegacyGroupsKeepTheirKind() {
+        long a=reader("六级"),b=reader("六级");var privateGroup=groups.create(a,"朋友讨论",null);
+        assertEquals("FRIENDS",privateGroup.kind());assertNull(privateGroup.recruitment());
+        assertThrows(ApiException.class,()->recruitment.detail(b,privateGroup.id()));
+        var start=OffsetDateTime.parse("2030-06-04T10:00:00+08:00");var input=recruitmentInput(UUID.randomUUID(),0,"公开六级招募",start,3);
+        var g=recruitment.publish(a,input);assertEquals("PARTNER",g.kind());assertNotNull(g.recruitment());
+        assertEquals(g.id(),recruitment.publish(a,input).id());
+        assertTrue(recruitment.list(b,"公开六级招募",study.week(),true,0).items().stream().anyMatch(c->c.id().equals(g.id())));
+        assertEquals("",recruitment.detail(b,g.id()).membership());
+        assertThrows(ApiException.class,()->groups.get(b,g.id()));
+        assertThrows(ApiException.class,()->groups.join(b,g.joinToken()));
+    }
+    @Test void recruitmentRescheduleInvalidatesConfirmationsAndPendingApplications() {
+        long a=reader("六级"),b=reader("六级"),c=reader("六级");
+        var first=OffsetDateTime.parse("2030-06-04T10:00:00+08:00");
+        var g=recruitment.publish(a,recruitmentInput(UUID.randomUUID(),0,"可改期",first,3));
+        groups.applyRecruit(b,g.id(),1);groups.applyRecruit(c,g.id(),1);
+        g=groups.approve(a,g.id(),study.publicId(b),true);
+        int oldActivity=g.activity().version();groups.confirmTime(a,g.id(),oldActivity);g=groups.confirmTime(b,g.id(),oldActivity);
+        assertEquals("CONFIRMED",g.activity().state());
+        g=recruitment.update(a,g.id(),recruitmentInput(null,1,"可改期",first.plusDays(1),3));final UUID id=g.id();
+        assertEquals("PROPOSED",g.activity().state());assertTrue(g.members().stream().noneMatch(StudyGroups.Member::timeConfirmed));
+        assertThrows(ApiException.class,()->groups.confirmTime(b,id,oldActivity));
+        assertThrows(ApiException.class,()->groups.approve(a,id,study.publicId(c),true));
+        assertThrows(ApiException.class,()->groups.applyRecruit(c,id,1));
+        assertTrue(groups.arrangements(a).stream().noneMatch(r->r.id().equals(id)));
+        groups.applyRecruit(c,id,2);g=groups.approve(a,id,study.publicId(c),true);
+        assertEquals(3,g.members().stream().filter(m->m.state().equals("JOINED")).count());
+        assertEquals(first.plusDays(1).toInstant(),g.activity().startsAt().toInstant());
+    }
+    @Test void recruitmentRejectsConflictsAndPauseButAllowsOnlyOwnerToEdit() {
+        long a=reader("六级"),b=reader("六级");var start=OffsetDateTime.parse("2030-06-04T10:00:00+08:00");
+        var g=recruitment.publish(a,recruitmentInput(UUID.randomUUID(),0,"审核与暂停",start,2));UUID id=g.id();
+        assertThrows(ApiException.class,()->recruitment.update(b,id,recruitmentInput(null,1,"越权",start,2)));
+        study.save(b,new StudyPartners.Profile(null,"测试同学",List.of("六级"),List.of(),false,study.week(),480,1320,List.of(new StudyPartners.Busy(2,540,720,"PERSONAL","有事"))));
+        assertFalse(recruitment.detail(b,id).available());assertThrows(ApiException.class,()->groups.applyRecruit(b,id,1));
+        assertTrue(recruitment.list(b,"审核与暂停",study.week(),true,0).items().isEmpty());
+        recruitment.status(a,id,new StudyRecruitments.Status(1,false));assertThrows(ApiException.class,()->recruitment.detail(b,id));
+        assertThrows(ApiException.class,()->groups.applyRecruit(b,id,1));
+        recruitment.status(a,id,new StudyRecruitments.Status(1,true));assertEquals("OPEN",recruitment.detail(b,id).state());
+    }
+    @Test void recruitmentLastPlaceCannotBeApprovedTwiceAndDuplicateApplyIsIdempotent() {
+        long a=reader("六级"),b=reader("六级"),c=reader("六级");
+        var g=recruitment.publish(a,recruitmentInput(UUID.randomUUID(),0,"最后名额",OffsetDateTime.parse("2030-06-04T10:00:00+08:00"),2));UUID id=g.id();
+        groups.applyRecruit(b,id,1);groups.applyRecruit(b,id,1);groups.applyRecruit(c,id,1);
+        assertEquals(3,groups.get(a,id).members().size());groups.approve(a,id,study.publicId(b),true);
+        assertThrows(ApiException.class,()->groups.approve(a,id,study.publicId(c),true));assertEquals("FULL",recruitment.detail(c,id).state());
+        assertTrue(recruitment.list(c,"最后名额",study.week(),false,0).items().isEmpty());
+    }
+
+    @Test void recruitmentConcurrentApprovalsRespectLastPlaceAndRejectBookedEdits() throws Exception {
+        long a=reader("六级"),b=reader("六级"),c=reader("六级");
+        var start=OffsetDateTime.parse("2030-06-04T10:00:00+08:00");
+        var g=recruitment.publish(a,recruitmentInput(UUID.randomUUID(),0,"并发审核",start,2));UUID id=g.id();
+        groups.applyRecruit(b,id,1);groups.applyRecruit(c,id,1);
+        try(var pool=Executors.newFixedThreadPool(2)) {
+            var gate=new CountDownLatch(1);var results=new ArrayList<Future<Boolean>>();
+            for(long target:List.of(b,c)) results.add(pool.submit(()->{gate.await();try {groups.approve(a,id,study.publicId(target),true);return true;}catch(ApiException e){if(!e.code().equals("GROUP_FULL"))throw e;return false;}}));
+            gate.countDown();int succeeded=0;for(var r:results)if(r.get(10,TimeUnit.SECONDS))succeeded++;
+            assertEquals(1,succeeded);assertEquals(2,groups.get(a,id).members().stream().filter(m->m.state().equals("JOINED")).count());
+        }
+        db.sql("update study_group set state='BOOKED' where id=?").param(id).update();
+        assertThrows(ApiException.class,()->recruitment.update(a,id,recruitmentInput(null,1,"不能改期",start.plusDays(1),2)));
+        assertThrows(ApiException.class,()->recruitment.status(a,id,new StudyRecruitments.Status(1,true)));
+    }
+
+    @Test void recruitmentWithoutTimetableCanPublishApplyAndConfirmWithPersonalWarnings() {
+        long a=db.sql("insert into reader_account(username,password_hash) values(?, 'unused-test-hash') returning id").param("no-timetable-"+UUID.randomUUID()).query(Long.class).single();
+        long b=db.sql("insert into reader_account(username,password_hash) values(?, 'unused-test-hash') returning id").param("no-timetable-"+UUID.randomUUID()).query(Long.class).single();
+        var start=OffsetDateTime.parse("2030-06-04T07:00:00+08:00");
+        var g=recruitment.publish(a,recruitmentInput(UUID.randomUUID(),0,"无需课表",start,3));UUID id=g.id();
+        assertFalse(g.scheduleWarnings().isEmpty());assertTrue(recruitment.detail(b,id).available());assertFalse(recruitment.detail(b,id).scheduleMatches());
+        assertFalse(recruitment.detail(b,id).scheduleWarnings().isEmpty());
+        groups.applyRecruit(b,id,1);g=groups.approve(a,id,study.publicId(b),true);
+        assertFalse(g.activity().conflict());
+        groups.confirmTime(a,id,g.activity().version());g=groups.confirmTime(b,id,g.activity().version());
+        assertEquals("CONFIRMED",g.activity().state());assertFalse(g.activity().conflict());
+        assertTrue(groups.arrangements(a).stream().anyMatch(r->r.id().equals(id) && !r.conflict()));
+    }
+    @Test void recruitmentCourseConflictOnlyWarnsButActualReservationsStillBlock() {
+        long a=reader("六级"),b=reader("六级");
+        var course=List.of(new StudyPartners.Busy(2,540,720,"COURSE","英语课"));
+        for(long r:List.of(a,b))study.save(r,new StudyPartners.Profile(null,"测试同学",List.of("六级"),List.of(),false,study.week(),480,1320,course));
+        var start=OffsetDateTime.parse("2030-06-04T10:00:00+08:00");
+        var g=recruitment.publish(a,recruitmentInput(UUID.randomUUID(),0,"课程仅提醒",start,3));UUID id=g.id();
+        assertTrue(g.scheduleWarnings().stream().anyMatch(w->w.contains("课程")));
+        assertTrue(recruitment.detail(b,id).available());assertFalse(recruitment.detail(b,id).scheduleMatches());
+        var check=recruitment.check(b,new StudyRecruitments.Check(null,start,start.plusHours(1)));assertTrue(check.available());assertFalse(check.scheduleWarnings().isEmpty());
+        groups.applyRecruit(b,id,1);g=groups.approve(a,id,study.publicId(b),true);
+        groups.confirmTime(a,id,g.activity().version());g=groups.confirmTime(b,id,g.activity().version());assertEquals("CONFIRMED",g.activity().state());
+        var conflict=recruitmentInput(UUID.randomUUID(),0,"真实活动冲突",start,3);
+        assertThrows(ApiException.class,()->recruitment.publish(b,conflict));
+        groups.leave(a,id);
+        var venue=venue();seats.create(b,venue.slug(),new SeatReservations.Create(venue.ids().getFirst(),start,UUID.randomUUID()));
+        assertFalse(recruitment.check(b,new StudyRecruitments.Check(null,start,start.plusHours(1))).available());
+        assertThrows(ApiException.class,()->recruitment.publish(b,conflict));
+    }
 }

@@ -20,6 +20,6 @@ function follow(event: PointerEvent) {
 <template><div ref="surface" class="bits-surface" @pointermove="follow"><slot /></div></template>
 <style>
 .bits-surface { position: relative; isolation: isolate; overflow: hidden; }
-.bits-surface::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: 0; background: radial-gradient(380px circle at var(--spot-x, 50%) var(--spot-y, 50%), #c6f99016, transparent 70%); transition: opacity .3s; }
+.bits-surface::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: 0; background: radial-gradient(380px circle at var(--spot-x, 50%) var(--spot-y, 50%), var(--night-success-surface-9, #c6f99016), transparent 70%); transition: opacity .3s; }
 @media(hover: hover) { .bits-surface:hover::before { opacity: 1; } }
 </style>

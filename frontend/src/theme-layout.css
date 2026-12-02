@@ -1,0 +1,142 @@
+/* Shared layout for all six palettes. No theme changes geometry or business state. */
+html[data-theme] .site-header { background: var(--white); backdrop-filter: none; }
+html[data-theme] .brand { color: var(--ink); }
+html[data-theme='night-purple'] .brand-mark { filter: brightness(0) invert(1); }
+html[data-theme] .button, html[data-theme] .text-button { background: var(--white); color: var(--ink2); box-shadow: none; }
+html[data-theme] .text-button { background: transparent; border-color: transparent; font-weight: 500; }
+html[data-theme] .button-dark { background: var(--action-bg); color: var(--action-fg); border-color: var(--action-bg); }
+html[data-theme] a.button-dark, html[data-theme] .button-soft { background: var(--action-soft-bg); color: var(--action-soft-fg); border-color: transparent; }
+html[data-theme] .button[aria-pressed='true'], html[data-theme] .button[aria-selected='true'] {
+  background: var(--action-soft-bg); color: var(--action-soft-fg); border-color: var(--selected-border);
+}
+html[data-theme] :is(.button,.text-button):hover:not(:disabled):not([aria-disabled='true']) {
+  color: var(--action-soft-fg); background: var(--soft); border-color: var(--line2); box-shadow: none; transform: none; letter-spacing: 0;
+}
+html[data-theme] .button-dark:hover:not(:disabled) { background: var(--action-bg); color: var(--action-fg); border-color: var(--action-bg); filter: brightness(.96); }
+html[data-theme] :is(a.button-dark,.button-soft):hover:not(:disabled) { background: var(--soft); color: var(--action-soft-fg); filter: none; }
+html[data-theme] .button[aria-pressed='true']:hover:not(:disabled), html[data-theme] .button[aria-selected='true']:hover:not(:disabled) {
+  background: var(--soft); color: var(--action-soft-fg); border-color: var(--accent); filter: none;
+}
+html[data-theme] :is(.button,.text-button):active:not(:disabled) { transform: none; box-shadow: none; letter-spacing: 0; }
+html[data-theme] .button-danger { color: var(--red); }
+html[data-theme] .button-danger:hover:not(:disabled) { color: var(--red); background: var(--danger-soft); }
+html[data-theme] .campus-nav .button { background: transparent; border: 0; color: var(--ink2); font-weight: 500; }
+html[data-theme] .campus-nav a[aria-current='page'] { color: var(--ink); font-weight: 650; }
+html[data-theme] .header-account>.desktop-only.button { background: var(--white); color: var(--ink); border-color: var(--line2); }
+html[data-theme] .header-account .action-menu>summary { background: transparent; }
+html[data-theme] .action-menu-content { background: var(--white); color: var(--ink); max-height: min(680px,calc(100dvh - 100px)); overflow-y: auto; }
+html[data-theme] .appearance-choice { color: var(--ink2); }
+html[data-theme] .appearance-choice[aria-pressed='true'] { color: var(--action-soft-fg); background: var(--soft); }
+html[data-theme] .appearance-swatches i { border-color: var(--line2); }
+html[data-theme] .panel { background: var(--white); box-shadow: none; }
+
+/* Home: one decorative scene, four actual destinations, original functional copy. */
+html[data-theme] .lumen-hero { background: var(--hero-bg); color: var(--hero-ink); }
+html[data-theme] .lumen-hero::before, html[data-theme] .lumen-hero::after { display: none; }
+html[data-theme] .lumen-hero-inner { grid-template-columns: minmax(0,42fr) minmax(0,58fr); gap: 20px; padding-block: 26px 30px; min-height: 440px; }
+html[data-theme] .lumen-hero h1 { color: var(--hero-ink); font-size: clamp(40px,4.2vw,58px); line-height: 1.24; margin-block: 22px 20px; letter-spacing: -.035em; }
+html[data-theme] .lumen-hero h1>span { background: none; color: var(--hero-accent); }
+html[data-theme] .lumen-hero .lumen-eyebrow { color: var(--hero-muted); font-weight: 500; }
+html[data-theme] .lumen-eyebrow::before { display: none; }
+html[data-theme] .lumen-hero-copy>p { color: var(--hero-muted); font-size: 16px; }
+html[data-theme] .lumen-hero-copy>.lumen-access-note { color: var(--hero-muted); font-size: 12px; }
+html[data-theme] .lumen-button { border-radius: 9px; min-height: 46px; padding: 12px 21px; box-shadow: none; font-weight: 600; }
+html[data-theme] .lumen-button-light { background: var(--hero-soft); color: var(--hero-soft-ink); border-color: transparent; }
+html[data-theme] .lumen-button-glass { background: transparent; color: var(--hero-ink); border-color: var(--hero-line); }
+html[data-theme] .lumen-button:hover { box-shadow: none; transform: none; filter: brightness(.98); }
+html[data-theme] .home-content { margin-top: 0; padding-top: 0; }
+html[data-theme] .lumen-section-heading { margin-block: 30px 20px; }
+html[data-theme] .home-portals { grid-template-columns: minmax(0,2fr) repeat(2,minmax(0,1fr)); gap: 18px; }
+html[data-theme] .home-portal { padding: 24px; min-height: 205px; border-radius: 16px; background: var(--white); color: var(--ink); box-shadow: none; }
+html[data-theme] .home-portal:hover { border-color: var(--line2); box-shadow: none; }
+html[data-theme] .lumen-tile-icon { background: transparent; color: var(--accent); width: 32px; height: 32px; border-radius: 0; }
+html[data-theme] .lumen-tile-icon svg { width: 27px; height: 27px; }
+html[data-theme] .home-portal h2 { font-size: 22px; font-weight: 650; }
+html[data-theme] .home-portal .portal-chevron { display: none; }
+html[data-theme] .home-portal>p { margin-block: 14px 20px; line-height: 1.7; }
+html[data-theme] .home-portal-action { display: flex; align-items: center; gap: 9px; color: var(--action-soft-fg); padding-top: 0; margin-top: auto; }
+html[data-theme] .home-portal-action svg { width: 16px; height: 16px; }
+html[data-theme] .home-portal--partners { min-height: 90px; display: grid; grid-template-columns: auto 1fr auto; gap: 24px; padding: 22px 26px; }
+html[data-theme] .home-portal--partners>p, html[data-theme] .home-portal--partners .home-portal-action { margin: 0; }
+html[data-theme] .home-footer { margin-top: 32px; }
+
+/* Inner pages: time and task information lead; auxiliary tools stay quiet. */
+html[data-theme] .agenda-next { background: var(--white); color: var(--ink); border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 16px; box-shadow: none; }
+html[data-theme] .agenda-next>div>span, html[data-theme] .agenda-next p { color: var(--muted); }
+html[data-theme] .agenda-next strong { color: var(--ink); }
+html[data-theme] .agenda-next .button { background: transparent; color: var(--ink2); border-color: var(--line2); }
+html[data-theme] .agenda-periods { background: var(--surface); }
+html[data-theme] .agenda-periods .button { background: transparent; border-color: transparent; color: var(--muted); }
+html[data-theme] .agenda-periods .button[aria-pressed='true'] { background: var(--white); color: var(--ink); }
+html[data-theme] .library-summary-panel { background: var(--white); color: var(--ink); border-color: var(--line); }
+html[data-theme] .library-summary-panel :is(p,li,.muted) { color: var(--muted); }
+html[data-theme] .library-summary-panel :is(h2,h3,strong) { color: var(--ink); }
+html[data-theme] .library-summary-panel .booking-summary { background: var(--soft); border-color: var(--line); }
+html[data-theme] .library-summary-panel .button-dark, html[data-theme] .mobile-booking-bar .button-dark { background: var(--action-bg); color: var(--action-fg); border-color: var(--action-bg); }
+html[data-theme] .slot { background: var(--field); color: var(--ink); }
+html[data-theme] .slot.selected { background: var(--soft); color: var(--action-soft-fg); border-color: var(--accent); }
+html[data-theme] .map-seat.chosen { background: var(--soft); color: var(--action-soft-fg); border-color: var(--accent); }
+html[data-theme] .service-desk .desk-row-active { background: var(--soft); color: var(--ink); }
+html[data-theme] .service-desk .desk-row-active :is(p,small) { color: var(--ink2); }
+html[data-theme] .service-desk .desk-row-active .button { border-color: var(--line2); }
+
+/* Merchant previews represent their own published palette, independent of personal appearance. */
+html[data-theme] .brand-phone.store-theme {
+  --ink: #17161D; --ink2: #494651; --muted: #6D6A78; --paper: #F7F7F4;
+  --white: #FFFFFF; --field: #FFFFFF; --surface: #F3F3F5;
+  --line: #E5E3E9; --line2: #D5D1DE; --field-line: #C9C5D2;
+  --action-bg: var(--accent); --action-fg: #FFFFFF;
+  --action-soft-bg: var(--soft); --action-soft-fg: var(--accent);
+  --night-panel: #FFFFFF; --night-surface: #F3F3F5; --night-ink: #17161D;
+  --night-muted: #6D6A78; --night-line: #D5D1DE;
+  --night-accent: var(--accent); --night-accent-surface: var(--soft);
+  color: var(--ink); color-scheme: light;
+}
+
+/* Welcome uses the same scene and palette rather than a second visual language. */
+html[data-theme] .lumen-welcome { background: var(--hero-bg); color: var(--hero-ink); }
+html[data-theme] .lumen-welcome::before { display: none; }
+html[data-theme] .welcome-header .brand { color: var(--hero-ink); }
+html[data-theme='purple'] .welcome-header .brand-mark { filter: brightness(0) invert(1); }
+html[data-theme] .welcome-copy h1 { color: var(--hero-ink); }
+html[data-theme] .welcome-copy h1>span { background: none; color: var(--hero-accent); }
+html[data-theme] .lumen-welcome :is(.lumen-eyebrow,.welcome-skip,.welcome-copy>p,.welcome-features,.welcome-footer) { color: var(--hero-muted); }
+html[data-theme] .welcome-enter { color: var(--hero-soft-ink); background: var(--hero-soft); border-radius: 9px; }
+html[data-theme] .welcome-page .appearance-picker .action-menu-content { color: var(--ink); z-index: 20; }
+
+@media(min-width:761px) and (max-width:1100px) {
+  html[data-theme] .site-header-inner { display: flex; flex-wrap: wrap; row-gap: 6px; padding-block: 10px; }
+  html[data-theme] .campus-nav { order: 3; width: 100%; justify-content: center; padding-bottom: 8px; }
+  html[data-theme] .lumen-hero-inner { gap: 12px; min-height: 390px; }
+  html[data-theme] .lumen-hero h1 { font-size: 43px; }
+  html[data-theme] .home-portals { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  html[data-theme] .home-portal--space { grid-column: 1/-1; min-height: 170px; }
+}
+@media(max-width:760px) {
+  html[data-theme] .mobile-page-title .back-button { width: 44px; min-width: 44px; min-height: 44px; padding: 0; font-size: 0; gap: 0; background: transparent; border: 0; }
+  html[data-theme] .mobile-page-title .back-button span { font-size: 30px; line-height: 1; }
+  html[data-theme] .lumen-hero-inner { display: grid; grid-template-columns: 1fr; gap: 0; min-height: 0; padding-block: 24px 16px; }
+  html[data-theme] .lumen-hero h1 { font-size: 34px; margin-block: 16px 13px; max-width: none; }
+  html[data-theme] .lumen-hero-copy>p { font-size: 14px; max-width: none; }
+  html[data-theme] .lumen-hero-copy>.lumen-access-note { font-size: 11px; }
+  html[data-theme] .lumen-button { min-height: 44px; padding: 11px 16px; font-size: 13px; }
+  html[data-theme] .home-portals { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+  html[data-theme] .home-portal, html[data-theme] .home-portal--partners { display: flex; flex-direction: column; grid-column: auto; min-height: 195px; padding: 17px 14px; gap: 0; }
+  html[data-theme] .home-portal h2 { font-size: 19px; }
+  html[data-theme] .home-portal>p, html[data-theme] .home-portal--partners>p { font-size: 13px; margin-block: 11px 15px; }
+  html[data-theme] .home-portal--partners .home-portal-action { margin-top: auto; }
+  html[data-theme] .home-portal--agenda { order: 4; }
+  html[data-theme] .home-portal--partners { order: 3; }
+  html[data-theme] .lumen-section-heading { margin-block: 23px 16px; }
+  html[data-theme] .mobile-bottom-nav, html[data-theme] .mobile-booking-bar { background: var(--white); }
+  html[data-theme] .mobile-bottom-nav a[aria-current] { color: var(--accent); background: transparent; }
+  html[data-theme] .booking-steps button[aria-current] span { color: var(--action-fg); background: var(--action-bg); }
+  html[data-theme] .welcome-main { display: grid; gap: 0; padding-block: 25px 30px; }
+  html[data-theme] .welcome-main>.library-scene { position: static; height: 150px; width: 100%; }
+}
+@media(max-width:359px) {
+  html[data-theme] .home-portals { grid-template-columns: 1fr; }
+  html[data-theme] .home-portal, html[data-theme] .home-portal--partners { min-height: 160px; }
+  html[data-theme] .home-portal-heading { flex-wrap: nowrap; }
+  html[data-theme] .home-portal-heading>h2 { width: auto; }
+}

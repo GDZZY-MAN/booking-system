@@ -7,9 +7,23 @@ import type { Venue } from '../library'
 import SiteHeader from '../components/SiteHeader.vue'
 import TimetableImport from '../components/TimetableImport.vue'
 import WeekSchedule from '../components/WeekSchedule.vue'
+import RecruitmentBoard from '../components/RecruitmentBoard.vue'
 const router = useRouter(), route = useRoute()
 type View = 'home' | 'match' | 'friends' | 'profile'
 const view = computed<View>(() => ['match','friends','profile'].includes(String(route.query.view)) ? route.query.view as View : route.query.chat ? 'friends' : 'home')
+const matchMode=computed(()=>route.query.mode==='people'?'people':'groups')
+const groupFilter=ref('owned')
+const chatCreating=computed(()=>typeof route.query.chat==='string')
+const visibleGroups=computed(()=>groups.value.filter(g=>(view.value==='match'?g.kind==='PARTNER':g.kind==='FRIENDS') && (view.value!=='match' || (groupFilter.value==='owned'?g.owner:groupFilter.value==='joined'?!g.owner && g.members.some(m=>m.mine && m.state==='JOINED'):g.members.some(m=>m.mine && m.state==='PENDING')))))
+async function setMatchMode(mode:string){
+  if(busy.value)return
+  if(mode==='people' && selectedWeek.value!==currentWeek()) {
+    if(dirty.value && !window.confirm('找同学使用本周资料，切换会放弃尚未保存的修改，确认切换？'))return
+    busy.value=true;const previous=selectedWeek.value;selectedWeek.value=currentWeek()
+    try{await loadProfile()}catch(e){selectedWeek.value=previous;error.value=message(e);return}finally{busy.value=false}
+  }
+  await router.replace({query:{...route.query,view:'match',mode:mode==='groups'?undefined:mode}})
+}
 const selectedWeek = ref(route.query.week === nextWeek() ? nextWeek() : currentWeek())
 const profile = ref<StudyProfile>({ publicId: null, nickname: '学习伙伴', goals: [], venueSlugs: [], discoverable: false, weekStart: null, dayStart: 480, dayEnd: 1320, busy: [] })
 const goals = ref(''), checked = ref(false), candidates = ref<Candidate[]>([]), groups = ref<StudyGroup[]>([]), venues = ref<Venue[]>([])
@@ -25,12 +39,12 @@ const shortcuts = ['考研', '考公', '六级', '四级', '编程', '专业课'
 async function show(value: View) {
   if(busy.value)return
   error.value='';notice.value=''
-  if(value==='match' && selectedWeek.value!==currentWeek()) {
+  if(value==='match' && matchMode.value==='people' && selectedWeek.value!==currentWeek()) {
     if(dirty.value && !window.confirm('找新搭子使用本周资料，切换会放弃尚未保存的修改，确认切换？'))return
     busy.value=true;const previous=selectedWeek.value;selectedWeek.value=currentWeek()
     try {await loadProfile()}catch(e){selectedWeek.value=previous;error.value=message(e);return}finally{busy.value=false}
   }
-  await router.replace({query:{...route.query,view:value==='home'?undefined:value}})
+  await router.replace({query:{...route.query,view:value==='home'?undefined:value,chat:value==='friends'?undefined:route.query.chat}})
 }
 function addGoal(value: string) { const items = goals.value.split(/[，,、\n]/).map(s => s.trim()).filter(Boolean); if (!items.includes(value)) items.push(value); goals.value = items.join('，') }
 async function loadProfile() {
@@ -74,7 +88,7 @@ void load()
 <template>
   <SiteHeader />
   <main id="main" class="content-width page-space study-page">
-    <div class="panel-heading"><div><p class="campus-eyebrow">确定同行的人，再约大家都有空的时间</p><h1>学习搭子</h1></div><RouterLink class="button button-small" to="/reader">我的安排</RouterLink></div>
+    <div class="panel-heading"><div><p class="campus-eyebrow">学习小组招募与朋友约时间</p><h1>学习搭子</h1></div><RouterLink class="button button-small" to="/reader">我的安排</RouterLink></div>
     <nav class="actions" aria-label="搭子功能"><button v-for="tab in [{id:'home',label:'搭子首页'},{id:'match',label:'找新搭子'},{id:'friends',label:'和朋友约时间'},{id:'profile',label:'我的课表与空闲'}]" :key="tab.id" class="button button-small" :aria-pressed="view===tab.id" @click="show(tab.id as View)">{{ tab.label }}</button></nav>
     <p v-if="loading" role="status">正在读取学习资料…</p><p v-if="error" class="notice error" role="alert">{{ error }}</p><p v-if="notice" class="notice success" role="status">{{ notice }}</p>
     <button v-if="error && !loading" class="text-button" @click="load">重新加载</button>
@@ -82,9 +96,9 @@ void load()
       <section v-if="joinToken" class="panel form-stack"><h2>你收到了一份组队邀请</h2><p>申请加入后，各自在自己的账号里确认课表；小组只看共同空档，不看个人课程。</p><button class="button button-dark" :disabled="busy" @click="join">申请加入小组</button></section>
       <template v-if="view==='home'">
         <p class="muted">找新朋友，或邀请熟悉的人。大家约好时间就能完成，需要学习场地时再预约座位。</p>
-        <div class="study-columns study-entry-cards"><section class="panel form-stack"><p class="campus-eyebrow">还没有同行的人</p><h2>找新搭子</h2><p>按共同目标和空闲时间认识伙伴，对方接受邀请后再一起约时间。</p><button class="button button-dark" @click="show('match')">去找新搭子</button></section>
-          <section class="panel form-stack"><p class="campus-eyebrow">已经有朋友人选</p><h2>和朋友约时间</h2><p>建组分享链接，各自确认课表，找出大家共同有空的时间。</p><button class="button button-dark" @click="show('friends')">邀请朋友约时间</button></section></div>
-        <section class="panel panel-heading"><div><h2>我的课表与空闲</h2><p class="muted">供找搭子和小组排期共用，不会公开课程明细。{{ selectedWeek!==currentWeek()?'当前查看的是下周课表。':profile.weekStart===currentWeek()?'本周已确认。':'本周还未确认。' }}</p></div><button class="button button-outline" @click="show('profile')">管理我的时间</button></section>
+        <div class="study-columns study-entry-cards"><section class="panel form-stack"><p class="campus-eyebrow">还没有同行的人</p><h2>找新搭子</h2><p>发布学习小组招募同学，或按共同目标查找学习搭子。</p><button class="button button-soft" @click="show('match')">去找新搭子</button></section>
+          <section class="panel form-stack"><p class="campus-eyebrow">已经有朋友人选</p><h2>和朋友约时间</h2><p>建组分享链接，各自确认课表，找出大家共同有空的时间。</p><button class="button button-soft" @click="show('friends')">邀请朋友约时间</button></section></div>
+        <section class="panel panel-heading"><div><h2>我的课表与空闲</h2><p class="muted">供找搭子和小组排期共用，不会公开课程明细。{{ selectedWeek!==currentWeek()?'当前查看的是下周课表。':profile.weekStart===currentWeek()?'本周已确认。':'本周还未确认。' }}</p></div><button class="text-button" @click="show('profile')">管理我的时间</button></section>
       </template>
       <template v-if="view==='profile'">
         <p class="muted">每个人只导入自己的课表。也可以不上传截图，手动填写课程、私人安排和愿意参加活动的时间，再逐日确认。</p>
@@ -109,19 +123,19 @@ void load()
           <RouterLink v-if="returnTo && !dirty && checked" class="button button-outline" :to="returnTo">返回小组，查看共同空闲</RouterLink>
         </section>
       </template>
-      <section v-if="view==='match'" class="form-stack"><h2>找目标相近的新搭子</h2><p class="muted">本周至少有一个共同目标、60分钟共同空档才会推荐。邀请由对方决定是否接受，接受后可以私聊和组队。</p>
+      <section v-if="view==='match'" class="form-stack"><nav class="actions" aria-label="找搭子方式"><button class="button button-small" :aria-pressed="matchMode==='groups'" @click="setMatchMode('groups')">找学习小组</button><button class="button button-small" :aria-pressed="matchMode==='people'" @click="setMatchMode('people')">找同学</button></nav><RecruitmentBoard v-if="matchMode==='groups'" /><template v-else><h2>找目标相近的新搭子</h2><p class="muted">本周至少有一个共同目标、60分钟共同空档才会推荐。邀请由对方决定是否接受，接受后可以私聊和组队。</p>
         <div v-if="!ready || !profile.discoverable" class="panel form-stack"><p>先确认本周课表与可用时间，并自愿开启搭子匹配。</p><button class="button button-outline" @click="show('profile')">完善我的课表与匹配资料</button></div>
         <button class="button button-dark" :disabled="busy || !ready || !profile.discoverable" @click="find">查找学习搭子</button>
-        <p v-if="searched && !candidates.length" class="panel">暂未找到目标相符且有共同空档的伙伴。已有朋友可以直接邀请组队。</p>
+        <p v-if="searched && !candidates.length" class="panel">暂未找到目标相符且有共同空档的伙伴，可以查看学习小组招募。</p>
         <div class="study-columns"><article v-for="c in candidates" :key="c.publicId" class="panel form-stack"><h3>{{ c.nickname }}</h3><p v-for="reason in c.reasons" :key="reason">{{ reason }}</p><p v-if="c.common[0]" class="muted">最近共同空档：{{ dayOf(c.common[0].startsAt) }} {{ timeRange(c.common[0]) }}</p>
           <RouterLink v-if="c.chatId" class="button button-outline" :to="'/reader/messages?chat='+c.chatId">{{ c.chatStatus==='ACCEPTED'?'进入聊天':c.chatStatus==='PENDING'?'查看待处理邀请':'查看邀请记录' }}</RouterLink><button v-else class="button button-dark" :disabled="busy" @click="invite(c)">发送搭子邀请</button></article></div>
-      </section>
-      <section v-if="view==='friends'" class="panel form-stack"><h2>和朋友约时间</h2><p class="muted">创建2–6人的小组 → 分享邀请链接 → 各自确认课表 → 全员约定时间。座位预约是可选的后续步骤。</p>
+      </template></section>
+      <section v-if="view==='friends'" class="panel form-stack"><h2>{{ chatCreating?'和聊天搭子创建小组':'和朋友约时间' }}</h2><p class="muted">创建2–6人的小组 → 分享邀请链接 → 各自确认课表 → 全员约定时间。座位预约是可选的后续步骤。</p>
         <form class="form-stack" @submit.prevent="create"><label>小组名称<input v-model.trim="title" maxlength="80" required /></label><label>活动目标<input v-model.trim="goal" maxlength="100" required placeholder="例如：六级复习、讨论小组作业" /></label>
           <div class="time-fields"><label>活动时长（分钟）<input v-model.number="duration" type="number" min="15" max="480" required /></label><label>约哪一周<select v-model="groupWeek"><option :value="currentWeek()">本周 · {{ currentWeek() }}</option><option :value="nextWeek()">下周 · {{ nextWeek() }}</option></select></label></div><button class="button button-dark" :disabled="busy">{{ route.query.chat ? '邀请聊天搭子组队' : '创建小组并邀请朋友' }}</button>
         </form>
       </section>
-      <section v-if="view!=='profile'" class="panel form-stack"><h2>我的组队</h2><RouterLink v-for="g in groups" :key="g.id" class="group-link" :to="'/reader/groups/'+g.id"><strong>{{ g.title }}</strong><span>{{ g.activity.state==='CONFIRMED'?'活动时间已确定':g.activity.state==='PROPOSED'?'等待确认活动时间':groupStates[g.state] }} · {{ g.members.filter(m=>m.state==='JOINED').length }}人</span></RouterLink><p v-if="!groups.length" class="muted">还没有小组。认识新搭子后可以组队，也可以直接邀请朋友。</p></section>
+      <section v-if="view==='match' || (view==='friends' && !chatCreating)" class="panel form-stack"><h2>{{ view==='match'?'我的学习小组':'我的朋友小组' }}</h2><nav v-if="view==='match'" class="actions" aria-label="我的学习小组分类"><button v-for="t in [{id:'owned',label:'我发起的'},{id:'joined',label:'我加入的'},{id:'applied',label:'我申请的'}]" :key="t.id" class="button button-small" :aria-pressed="groupFilter===t.id" @click="groupFilter=t.id">{{ t.label }}</button></nav><RouterLink v-for="g in visibleGroups" :key="g.id" class="group-link" :to="'/reader/groups/'+g.id"><strong>{{ g.title }}</strong><span>{{ g.activity.state==='CONFIRMED'?'活动时间已确定':g.activity.state==='PROPOSED'?'等待确认活动时间':groupStates[g.state] }} · {{ g.members.filter(m=>m.state==='JOINED').length }}人</span></RouterLink><p v-if="!visibleGroups.length" class="muted">{{ view==='match'?'暂无此类学习小组，可以浏览招募或发布小组。':'暂无朋友小组，可以创建小组并分享邀请链接。' }}</p></section>
     </template>
   </main>
 </template>

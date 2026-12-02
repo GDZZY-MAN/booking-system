@@ -78,6 +78,8 @@ public class PlatformController {
     @PutMapping("/venues/{id}/seats/{seat}") public Libraries.Seat updateSeat(@PathVariable long id, @PathVariable long seat, @RequestBody Libraries.SeatInput input) {
         platform.requireVenue(id); return libraries.saveSeat(id, seat, input);
     }
+    @PutMapping("/venues/{id}/seats/layout")
+    public List<Libraries.Seat> layout(@PathVariable long id, @RequestBody List<Libraries.LayoutEdit> edits) { platform.requireVenue(id); return libraries.updateLayout(id, edits); }
     @PostMapping("/venues/{id}/seats/batch")
     public List<Libraries.Seat> addSeats(@PathVariable long id, @RequestBody List<Libraries.SeatInput> seats) {
         platform.requireVenue(id);

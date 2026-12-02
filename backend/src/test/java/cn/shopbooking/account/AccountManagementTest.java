@@ -53,6 +53,31 @@ class AccountManagementTest {
     @Autowired JdbcClient db;
     @Autowired WebApplicationContext webContext;
     @Autowired FilterChainProxy security;
+    @Autowired cn.shopbooking.shop.ShopService shops;
+    @Test void accountFirstRegistrationKeepsResumablePrivateDraft() {
+        var owner = accounts.register(new Accounts.Register("draft-owner", "draft-pass42", null, null, null, null));
+        assertFalse(shops.get(owner.shopId()).setupComplete());
+        assertFalse(shops.get(owner.shopId()).published());
+        assertEquals(owner.shopId(), accounts.login(new Accounts.Credentials("draft-owner", "draft-pass42")).shopId());
+        shops.update(owner.shopId(), new cn.shopbooking.shop.ShopService.Details("完成店铺", "介绍", "completed-draft"));
+        assertTrue(shops.get(owner.shopId()).setupComplete());
+        assertEquals("completed-draft", shops.get(owner.shopId()).slug());
+    }
+    @Test void deletionRequiresExactConfirmationProtectsRelationsAndInvalidatesSessions() {
+        var actor = admin("delete-admin");
+        var reader = readers.register(new Accounts.Credentials("delete-reader", "reader-pass42"));
+        assertThrows(ApiException.class, () -> management.delete(actor, "READER", "delete-reader", "wrong"));
+        management.delete(actor, "READER", "delete-reader", "delete-reader");
+        assertFalse(management.valid(reader));
+        assertEquals(1L, db.sql("select count(*) from account_management_event where target_username='delete-reader' and action='DELETE'").query(Long.class).single());
+        var linked = readers.register(new Accounts.Credentials("linked-reader", "reader-pass42"));
+        db.sql("insert into reader_social_preferences(reader_id, nickname) values (?, '保留记录')").param(linked.readerId()).update();
+        assertEquals("ACCOUNT_HAS_RECORDS", assertThrows(ApiException.class, () -> management.delete(actor,"READER","linked-reader","linked-reader")).code());
+        assertTrue(management.valid(linked));
+        assertThrows(ApiException.class, () -> management.delete(actor,"ADMIN",actor.username(),actor.username()));
+        var owner = accounts.register(new Accounts.Register("linked-owner","owner-pass42","保留店铺","linked-owner"));
+        assertEquals("ACCOUNT_HAS_SHOP", assertThrows(ApiException.class, () -> management.delete(actor,"OWNER",owner.username(),owner.username())).code());
+    }
     private Accounts.Viewer admin(String name) {
         admins.provision(name, "admin-test-pass42");
         return admins.login(new Accounts.Credentials(name, "admin-test-pass42"));

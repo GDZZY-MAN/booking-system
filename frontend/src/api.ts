@@ -9,11 +9,12 @@ export function readerDestination(value: unknown): string {
     const allowed = /^\/(library|s)\/[a-z0-9-]+$/.test(url.pathname)
       || ['/reader/study', '/reader/messages'].includes(url.pathname)
       || /^\/reader\/groups\/[a-f0-9-]{36}$/.test(url.pathname)
+      || /^\/reader\/recruitments\/[a-f0-9-]{36}$/.test(url.pathname)
       || /^\/queue\/[a-f0-9-]{36}$/.test(url.pathname)
     return url.origin === location.origin && allowed ? url.pathname + url.search : '/reader'
   } catch { return '/reader' }
 }
-export interface Shop { id: number; slug: string; name: string; description: string; published: boolean; resourceKind: 'MERCHANT' | 'CAMPUS'; merchantState: MerchantState; reviewNote: string }
+export interface Shop { id: number; slug: string; name: string; description: string; published: boolean; resourceKind: 'MERCHANT' | 'CAMPUS'; merchantState: MerchantState; reviewNote: string; setupComplete: boolean }
 export type MerchantState = 'DRAFT' | 'PENDING' | 'APPROVED' | 'REJECTED' | 'SUSPENDED' | 'DELETED'
 export const merchantStates: Record<MerchantState, string> = { DRAFT: '待完善', PENDING: '待审核', APPROVED: '审核通过', REJECTED: '已驳回', SUSPENDED: '平台已下架', DELETED: '已删除（回收站）' }
 export interface Setup { hasActiveService: boolean; hasBookableEmployee: boolean }
@@ -76,7 +77,12 @@ export async function api<T>(path: string, method = 'GET', body?: unknown, timeo
         details?.message ?? '服务暂时无法响应，请稍后重试。')
     }
     if (method === 'POST' && (path.startsWith('/auth/') || path === '/admin/password')) csrfRequest = undefined
-    return response.status === 204 ? undefined as T : await response.json()
+    if (response.status === 204) return undefined as T
+    // Several successful command endpoints return 200 with no response body.
+    const payload = await response.text()
+    if (!payload.trim()) return undefined as T
+    try { return JSON.parse(payload) as T }
+    catch { throw new ApiError(response.status, 'INVALID_RESPONSE', '服务返回的数据格式异常，请稍后重试。') }
   } catch (error) {
     if (error instanceof ApiError) throw error
     throw new ApiError(0, 'NETWORK_ERROR', '连接中断或超时，请检查网络后重试。')

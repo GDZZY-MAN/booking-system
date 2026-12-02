@@ -124,8 +124,8 @@ else void load()
         <button class="button" :disabled="busy" @click="editSeat()">添加单座</button></div></div>
       <BatchSeatPlanner v-if="planning" :root="root" :seats="seats" :disabled="busy" @working="busy = $event" @updated="updateBatch" @edit="editSeat" />
       <p v-if="!seats.length && !planning" class="muted">用「批量排座」在楼层图上添加一组座位。</p>
-      <details v-if="seats.length" :open="!planning"><summary>已有座位（{{ seats.length }}）</summary>
-      <ul class="data-list"><li v-for="seat in seats" :key="seat.id">
+      <details v-if="seats.length" :open="!planning"><summary>已有座位（{{ seats.filter(s => !s.aisle).length }}）</summary>
+      <ul class="data-list"><li v-for="seat in seats.filter(s => !s.aisle)" :key="seat.id">
         <div><strong>{{ seat.area }} · {{ seat.label }}</strong><small>{{ seat.nearWindow ? '靠窗 · ' : '' }}{{ seat.powerOutlet ? '有插座 · ' : '' }}{{ seat.active ? '开放' : '停用' }}</small></div>
         <button class="button button-outline" :disabled="busy" @click="editSeat(seat)">编辑</button>
       </li></ul></details>

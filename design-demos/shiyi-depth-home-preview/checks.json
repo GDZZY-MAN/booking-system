@@ -1,0 +1,22 @@
+[
+  {
+    "width": 1440,
+    "overflow": false,
+    "mascotVisible": true
+  },
+  {
+    "width": 768,
+    "overflow": false,
+    "mascotVisible": true
+  },
+  {
+    "width": 390,
+    "overflow": false,
+    "mascotVisible": false
+  },
+  {
+    "width": 320,
+    "overflow": false,
+    "mascotVisible": false
+  }
+]

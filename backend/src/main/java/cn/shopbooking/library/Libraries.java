@@ -23,9 +23,12 @@ public class Libraries {
                         int closeMinute, int slotMinutes, String spaceType, String quietLevel, String address,
                         String rules, int seatCount, int windowCount, int powerCount, String floors, String cover) {}
     public record Seat(long id, String label, String area, boolean nearWindow, boolean powerOutlet, boolean active,
-                       Integer floor, Integer mapRow, Integer mapColumn) {}
+                       Integer floor, Integer mapRow, Integer mapColumn, boolean aisle) {
+        public Seat(long id, String label, String area, boolean nearWindow, boolean powerOutlet, boolean active, Integer floor, Integer mapRow, Integer mapColumn) { this(id,label,area,nearWindow,powerOutlet,active,floor,mapRow,mapColumn,false); }
+    }
     public record SeatInput(String label, String area, Boolean nearWindow, Boolean powerOutlet, Boolean active,
-                            Integer floor, Integer mapRow, Integer mapColumn) {
+                            Integer floor, Integer mapRow, Integer mapColumn, Boolean aisle) {
+        public SeatInput(String label, String area, Boolean nearWindow, Boolean powerOutlet, Boolean active, Integer floor, Integer mapRow, Integer mapColumn) { this(label,area,nearWindow,powerOutlet,active,floor,mapRow,mapColumn,false); }
         public SeatInput(String label, String area, Boolean nearWindow, Boolean powerOutlet, Boolean active) {
             this(label, area, nearWindow, powerOutlet, active, null, null, null);
         }
@@ -94,7 +97,7 @@ public class Libraries {
 
     public List<Seat> seats(long shopId) {
         return db.sql("""
-                select id, label, area, near_window, power_outlet, active, floor, map_row, map_column from library_seat
+                select id, label, area, near_window, power_outlet, active, floor, map_row, map_column, aisle from library_seat
                 where shop_id = ? order by area, label, id
                 """).param(shopId).query(Seat.class).list();
     }
@@ -113,7 +116,7 @@ public class Libraries {
             throw ApiException.invalid("楼层为 1–20，平面图行列请成对填写，行 1–20、列 1–12。");
         }
         return new SeatInput(label, area, input.nearWindow(), input.powerOutlet(), input.active(),
-                input.floor(), input.mapRow(), input.mapColumn());
+                input.floor(), input.mapRow(), input.mapColumn(), Boolean.TRUE.equals(input.aisle()));
     }
 
     private void lockSeats(long shopId) {
@@ -125,7 +128,13 @@ public class Libraries {
     @Transactional
     public Seat saveSeat(long shopId, Long id, SeatInput input) {
         lockSeats(shopId);
-        return writeSeat(shopId, id, validateSeat(input));
+        var validated = validateSeat(input);
+        if (id != null) {
+            var before = seats(shopId).stream().filter(s -> s.id() == id).findFirst().orElseThrow(() -> ApiException.missing("座位不存在。"));
+            if (before.aisle() != Boolean.TRUE.equals(validated.aisle()) || !java.util.Objects.equals(before.floor(), validated.floor())
+                    || !java.util.Objects.equals(before.mapRow(), validated.mapRow()) || !java.util.Objects.equals(before.mapColumn(), validated.mapColumn())) requireNoReservations(shopId, id);
+        }
+        return writeSeat(shopId, id, validated);
     }
 
     // Keep historical seats without coordinates in their current automatic display positions.
@@ -178,18 +187,44 @@ public class Libraries {
         String area = input.area();
         if (id == null) {
             return db.sql("""
-                    insert into library_seat(shop_id, label, area, near_window, power_outlet, active, floor, map_row, map_column)
-                    values (?, ?, ?, ?, ?, ?, ?, ?, ?) returning id, label, area, near_window, power_outlet, active, floor, map_row, map_column
+                    insert into library_seat(shop_id, label, area, near_window, power_outlet, active, floor, map_row, map_column, aisle)
+                    values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) returning id, label, area, near_window, power_outlet, active, floor, map_row, map_column, aisle
                     """).params(java.util.Arrays.asList(shopId, label, area, input.nearWindow(), input.powerOutlet(),
-                            input.active(), input.floor(), input.mapRow(), input.mapColumn()))
+                            !Boolean.TRUE.equals(input.aisle()) && input.active(), input.floor(), input.mapRow(), input.mapColumn(), Boolean.TRUE.equals(input.aisle())))
                     .query(Seat.class).single();
         }
         return db.sql("""
-                update library_seat set label = ?, area = ?, near_window = ?, power_outlet = ?, active = ?, floor = ?, map_row = ?, map_column = ?
-                where shop_id = ? and id = ? returning id, label, area, near_window, power_outlet, active, floor, map_row, map_column
-                """).params(java.util.Arrays.asList(label, area, input.nearWindow(), input.powerOutlet(), input.active(),
-                        input.floor(), input.mapRow(), input.mapColumn(), shopId, id))
+                update library_seat set label = ?, area = ?, near_window = ?, power_outlet = ?, active = ?, floor = ?, map_row = ?, map_column = ?, aisle = ?
+                where shop_id = ? and id = ? returning id, label, area, near_window, power_outlet, active, floor, map_row, map_column, aisle
+                """).params(java.util.Arrays.asList(label, area, input.nearWindow(), input.powerOutlet(), !Boolean.TRUE.equals(input.aisle()) && input.active(),
+                        input.floor(), input.mapRow(), input.mapColumn(), Boolean.TRUE.equals(input.aisle()), shopId, id))
                 .query(Seat.class).optional().orElseThrow(() -> ApiException.missing("座位不存在。"));
+    }
+
+    public record LayoutEdit(long id, boolean nearWindow, boolean powerOutlet, boolean aisle,
+                             boolean previousWindow, boolean previousPower, boolean previousAisle) {}
+    private void requireNoReservations(long shopId, long seatId) {
+        if (db.sql("select exists(select 1 from seat_reservation where shop_id=? and seat_id=? and status in ('RESERVED','ACTIVE') and ends_at > ?)")
+                .params(shopId, seatId, lifecycle.now()).query(Boolean.class).single())
+            throw ApiException.conflict("SEAT_HAS_RESERVATIONS", "该座位有未结束预约，暂时不能改成通道。请先处理预约。");
+    }
+    @Transactional
+    public List<Seat> updateLayout(long shopId, List<LayoutEdit> edits) {
+        if (edits == null || edits.isEmpty() || edits.size() > 240) throw ApiException.invalid("每次可修改 1–240 个位置。");
+        lockSeats(shopId);
+        var current = new HashMap<Long, Seat>(); seats(shopId).forEach(s -> current.put(s.id(), s));
+        var seen = new HashSet<Long>();
+        for (var edit : edits) {
+            if (edit == null || !seen.add(edit.id())) throw ApiException.invalid("修改位置不能重复。");
+            var seat = current.get(edit.id());
+            if (seat == null) throw ApiException.missing("座位不存在。");
+            if (seat.nearWindow() != edit.previousWindow() || seat.powerOutlet() != edit.previousPower() || seat.aisle() != edit.previousAisle())
+                throw ApiException.conflict("LAYOUT_CHANGED", "布局已被其他操作修改，请刷新后重试。");
+            if (edit.aisle() != seat.aisle()) requireNoReservations(shopId, seat.id());
+            writeSeat(shopId, seat.id(), new SeatInput(seat.label(),seat.area(),edit.nearWindow(),edit.powerOutlet(),
+                    seat.aisle() && !edit.aisle() || seat.active(),seat.floor(),seat.mapRow(),seat.mapColumn(),edit.aisle()));
+        }
+        return seats(shopId);
     }
 
     public List<Slot> slots(String slug, LocalDate date) {

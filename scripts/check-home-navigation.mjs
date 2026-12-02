@@ -41,7 +41,7 @@ try {
     await page.waitForURL(url => url.pathname === destination || url.pathname === '/reader/login')
     await clearFog(page)
     if (new URL(page.url()).pathname === '/reader/login') assert.equal(new URL(page.url()).searchParams.get('next') || '/reader', destination)
-    await page.getByRole('link', { name: '有约首页', exact: true }).click()
+    await page.getByRole('link', { name: '时宜首页', exact: true }).click()
     await at(page, '/')
     assert.equal(await page.locator('.cloud-transition').count(), 0)
   }
@@ -50,7 +50,7 @@ try {
   await clearFog(page)
   await page.goBack()
   await at(page, '/')
-  await page.locator('.header-account .action-menu.desktop-only summary').click()
+  await page.locator('.header-account .action-menu.desktop-only:not(.appearance-picker) summary').click()
   await page.getByRole('link', { name: '重看介绍', exact: true }).click()
   await at(page, '/welcome')
   await page.getByRole('link', { name: '直接进入', exact: false }).click()

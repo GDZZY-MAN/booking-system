@@ -27,6 +27,7 @@ const busy = ref(false)
 const loading = ref(true)
 const error = ref('')
 const chatError = ref('')
+const openingGroup = ref<number | null>(null)
 const notice = ref('')
 const active = computed(() => chats.value.find(chat => chat.id === selected.value))
 let disposed = false
@@ -118,8 +119,19 @@ async function perform(path: string, body?: unknown) {
   finally { busy.value = false }
 }
 async function openGroup(item: GroupNotification) {
-  try { await api('/reader/groups/notifications/'+item.id+'/seen','POST'); item.seen=true; await router.push('/reader/groups/'+item.groupId) }
+  if (openingGroup.value !== null) return
+  openingGroup.value = item.id
+  error.value = ''
+  try {
+    if (!item.seen) {
+      await api('/reader/groups/notifications/'+item.id+'/seen','POST')
+      // inboxGroups is a shallowRef: replace the array to update the unread count.
+      inboxGroups.value = inboxGroups.value.map(n => n.id === item.id ? { ...n, seen: true } : n)
+    }
+    await router.push('/reader/groups/'+item.groupId)
+  }
   catch(e) { error.value=message(e) }
+  finally { openingGroup.value = null }
 }
 async function savePreferences() {
   busy.value = true
@@ -176,7 +188,7 @@ void start()
     <p v-if="notice" class="notice success" role="status">{{ notice }}</p>
     <p v-if="entryNotice" class="notice" role="status">{{ entryNotice }} <RouterLink to="/libraries">去预约座位</RouterLink></p>
     <details v-if="inboxServices.length" class="panel compact-details" :open="inboxServices.some(n=>!n.seen)"><summary>服务进度通知 · {{ inboxServices.filter(n=>!n.seen).length }} 条未读</summary><article v-for="n in inboxServices" :key="n.id" class="social-notice"><p>{{ n.body }}</p><small>{{ dayOf(n.createdAt) }} {{ timeOf(n.createdAt) }}</small><button v-if="!n.seen" class="button button-small" @click="api('/reader/service-notices/'+n.id+'/seen','POST').then(()=>refreshInbox()).catch(e=>error=message(e))">标记已读</button><RouterLink class="button button-small" to="/reader">查看我的安排</RouterLink></article></details>
-    <details v-if="inboxGroups.length" class="panel compact-details" :open="inboxGroups.some(n=>!n.seen)"><summary>组队通知 · {{ inboxGroups.filter(n=>!n.seen).length }} 条未读</summary><article v-for="item in inboxGroups" :key="item.id" class="social-notice"><p>{{ item.body }}</p><small>{{ dayOf(item.createdAt) }} {{ timeOf(item.createdAt) }}</small><button class="button button-small" @click="openGroup(item)">{{ item.seen?'查看小组':'查看并标记已读' }}</button></article></details>
+    <details v-if="inboxGroups.length" class="panel compact-details" :open="inboxGroups.some(n=>!n.seen)"><summary>组队通知 · {{ inboxGroups.filter(n=>!n.seen).length }} 条未读</summary><article v-for="item in inboxGroups" :key="item.id" class="social-notice"><p>{{ item.body }}</p><small>{{ dayOf(item.createdAt) }} {{ timeOf(item.createdAt) }}</small><button class="button button-small" :disabled="openingGroup !== null" @click="openGroup(item)">{{ item.seen?'查看小组':'查看并标记已读' }}</button></article></details>
     <details class="social-settings compact-details">
       <summary>昵称与免打扰</summary>
       <form class="form-stack" @submit.prevent="savePreferences">

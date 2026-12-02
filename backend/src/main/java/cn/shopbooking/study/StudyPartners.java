@@ -90,14 +90,41 @@ public class StudyPartners {
     public List<TimeWindows.Window> free(long reader,LocalDate selected,UUID excludingGroup) {
         var p = profile(reader,selected);
         if (!selected.equals(p.weekStart()) || !enabled(reader)) return List.of();
-        var result = new ArrayList<TimeWindows.Window>(); var busy = new ArrayList<TimeWindows.Window>();
+        var result = new ArrayList<TimeWindows.Window>();
         for (int d=0; d<7; d++) {
             var midnight = selected.plusDays(d).atStartOfDay(ZONE).toOffsetDateTime();
             var start = midnight.plusMinutes(p.dayStart()); var end = midnight.plusMinutes(p.dayEnd());
             if (start.isBefore(clock.now())) start=clock.now();
             if (start.isBefore(end)) result.add(new TimeWindows.Window(start,end));
         }
+        return TimeWindows.subtract(result,occupied(reader,selected,excludingGroup,true));
+    }
+    // A timetable is advisory for public recruitment. Actual commitments remain exclusive.
+    public List<TimeWindows.Window> recruitmentFree(long reader,LocalDate selected,UUID excludingGroup) {
+        if(!enabled(reader))return List.of();
+        var start=selected.atStartOfDay(ZONE).toOffsetDateTime();var end=selected.plusWeeks(1).atStartOfDay(ZONE).toOffsetDateTime();
+        if(start.isBefore(clock.now()))start=clock.now();
+        if(!start.isBefore(end))return List.of();
+        return TimeWindows.subtract(List.of(new TimeWindows.Window(start,end)),occupied(reader,selected,excludingGroup,false));
+    }
+    public List<String> recruitmentWarnings(long reader,OffsetDateTime start,OffsetDateTime end) {
+        var selected=start.atZoneSameInstant(ZONE).toLocalDate().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+        var p=profile(reader,selected);var warnings=new ArrayList<String>();
+        if(!selected.equals(p.weekStart()))warnings.add("活动所在周的课表尚未确认，请自行核对时间；不影响发布或参加。");
+        for(var b:p.busy()) if("COURSE".equals(b.kind())) {
+            var midnight=selected.plusDays(b.weekday()-1).atStartOfDay(ZONE).toOffsetDateTime();
+            if(start.isBefore(midnight.plusMinutes(b.endMinute()+15)) && end.isAfter(midnight.plusMinutes(b.startMinute()-15))) {
+                warnings.add("活动时间与已录入课程或课前后15分钟重叠，请自行确认能否参加；仍可继续。");break;
+            }
+        }
+        if(selected.equals(p.weekStart()) && (!start.atZoneSameInstant(ZONE).toLocalDate().equals(end.atZoneSameInstant(ZONE).toLocalDate()) || start.atZoneSameInstant(ZONE).toLocalTime().toSecondOfDay()/60<p.dayStart() || end.atZoneSameInstant(ZONE).toLocalTime().toSecondOfDay()/60>p.dayEnd()))
+            warnings.add("活动超出你设置的常用可用时间，请自行确认；仍可继续。");
+        return warnings;
+    }
+    private List<TimeWindows.Window> occupied(long reader,LocalDate selected,UUID excludingGroup,boolean includeCourses) {
+        var p=profile(reader,selected);var busy=new ArrayList<TimeWindows.Window>();
         for (var b:p.busy()) {
+            if(!includeCourses && "COURSE".equals(b.kind()))continue;
             var midnight=selected.plusDays(b.weekday()-1).atStartOfDay(ZONE).toOffsetDateTime();
             int buffer="COURSE".equals(b.kind())?15:0;
             busy.add(new TimeWindows.Window(midnight.plusMinutes(b.startMinute()-buffer),midnight.plusMinutes(b.endMinute()+buffer)));
@@ -111,7 +138,7 @@ public class StudyPartners {
                 where m.reader_id=? and m.state='JOINED' and g.activity_state='CONFIRMED'
                 and (?::uuid is null or g.id<>?::uuid)
                 """).params(reader,excludingGroup,excludingGroup).query(TimeWindows.Window.class).list());
-        return TimeWindows.subtract(result,busy);
+        return busy;
     }
     public boolean enabled(long reader) { return db.sql("select exists(select 1 from reader_account where id=? and enabled)").param(reader).query(Boolean.class).single(); }
     public boolean blocked(long a,long b) { return db.sql("select exists(select 1 from reader_block where (blocker_id=? and blocked_id=?) or (blocker_id=? and blocked_id=?))").params(a,b,b,a).query(Boolean.class).single(); }

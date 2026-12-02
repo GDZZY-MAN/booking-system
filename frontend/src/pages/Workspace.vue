@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ApiError, api, message, workspaceFor, type Viewer } from '../api'
+import { ApiError, api, message, workspaceFor, type Viewer, type Shop } from '../api'
 import SiteHeader from '../components/SiteHeader.vue'
 import WorkspaceNav from '../components/WorkspaceNav.vue'
 
@@ -39,7 +39,13 @@ async function load() {
   try {
     const me = await api<Viewer>('/auth/me')
     if (me.role !== props.role) await router.replace(workspaceFor(me.role))
-    else viewer.value = me
+    else {
+      viewer.value = me
+      if (me.role === 'OWNER' && !route.query.tab) {
+        const shop = await api<Shop>('/owner/shop')
+        if (shop.setupComplete === false) await router.replace('/owner?tab=shop')
+      }
+    }
   } catch (issue) {
     if (issue instanceof ApiError && issue.status === 401) await router.replace('/login')
     else error.value = message(issue)

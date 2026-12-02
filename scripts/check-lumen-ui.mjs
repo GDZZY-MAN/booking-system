@@ -23,6 +23,8 @@ const progress={bookingId:order.id,employeeId:71,serviceState:'IN_SERVICE',versi
 async function fixture(role='READER',width=1440){
  const context=await browser.newContext({viewport:{width,height:1000}})
  await context.addInitScript(()=>sessionStorage.setItem('youyue.home-entered','yes'))
+ // Keep the fixture appointment in the future regardless of the wall-clock hour.
+ await context.addInitScript(fixtureDate=>{const NativeDate=Date,instant=NativeDate.parse(fixtureDate+'T08:00:00+08:00');window.Date=class extends NativeDate{constructor(...args){super(...(args.length?args:[instant]))}static now(){return instant}}},date)
  let currentRole=role,seatRows=[{...booking}],serviceRows=[{...serviceBooking}],queueState={...queue},serviceState={...progress}
  await context.route('**/api/v1/**',async route=>{
   const request=route.request(),u=new URL(request.url()),path=u.pathname.slice('/api/v1'.length),method=request.method()

@@ -289,5 +289,5 @@ void api<ServiceReview[]>(path + '/reviews').then(rows => { reviews.value = rows
     <article v-for="(review, index) in reviews" :key="index" class="social-notice"><strong>{{ review.rating }} 星 · {{ review.serviceName }}</strong><p class="preserve-lines">{{ review.body }}</p><small class="muted">已预约用户 · {{ dayOf(review.createdAt) }}</small></article>
     </details>
   </section>
-  <footer class="store-credit">由 <RouterLink to="/">有约</RouterLink> 提供预约服务</footer>
+  <footer class="store-credit">由 <RouterLink to="/">时宜</RouterLink> 提供预约服务</footer>
 </template>

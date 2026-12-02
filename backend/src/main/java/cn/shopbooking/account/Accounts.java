@@ -64,7 +64,9 @@ public class Accounts {
     public Viewer register(Register input) {
         String username = username(input.username());
         String hash = encoder.encode(Inputs.password(input.password()));
-        long shopId = shops.create(input.shopName(), input.slug());
+        boolean draft = input.shopName() == null && input.slug() == null && input.serviceType() == null && input.firstService() == null;
+        long shopId = draft ? shops.create("待完善店铺", "draft-" + java.util.UUID.randomUUID()) : shops.create(input.shopName(), input.slug());
+        if (draft) db.sql("update shop set setup_complete = false where id = ?").param(shopId).update();
         db.sql("insert into account(shop_id, username, password_hash, role) values (?, ?, ?, 'OWNER')")
                 .params(shopId, username, hash).update();
         if(input.serviceType()!=null || input.firstService()!=null) {

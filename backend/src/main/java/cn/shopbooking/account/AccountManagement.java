@@ -101,6 +101,26 @@ public class AccountManagement {
         event(actor.username(), role, username, "RESET_PASSWORD");
     }
 
+    @Transactional
+    public void delete(Accounts.Viewer actor, String targetRole, String name, String confirmation) {
+        String role = role(targetRole), username = Accounts.username(name);
+        if (!username.equals(confirmation)) throw ApiException.invalid("请输入完整账号名称确认删除。");
+        protectSelf(actor, role, username);
+        if ("ADMIN".equals(role)) db.sql("select 1 from pg_advisory_xact_lock(74193052)").query(Integer.class).single();
+        lock(role, username);
+        if ("ADMIN".equals(role) && db.sql("select enabled from platform_admin where username = ?").param(username).query(Boolean.class).single()
+                && db.sql("select count(*) from platform_admin where enabled").query(Long.class).single() <= 1)
+            throw ApiException.conflict("LAST_ADMIN", "必须保留至少一个可用管理员账号。");
+        if ("OWNER".equals(role) && db.sql("select exists(select 1 from account a join shop s on s.id=a.shop_id where a.username=? and s.merchant_state <> 'DELETED')").param(username).query(Boolean.class).single())
+            throw ApiException.conflict("ACCOUNT_HAS_SHOP", "请先在商家管理中处理并删除关联店铺，再删除商家账号。");
+        try {
+            db.sql("delete from " + target(role)).param("username", username).param("role", role).update();
+        } catch (org.springframework.dao.DataIntegrityViolationException issue) {
+            throw ApiException.conflict("ACCOUNT_HAS_RECORDS", "账号有关联预约、课表或活动等记录，不能直接删除。可先停用账号，保留业务记录。");
+        }
+        event(actor.username(), role, username, "DELETE");
+    }
+
     private void writePassword(String role, String username, String hash) {
         db.sql("update " + table(role) + " set password_hash = :hash, auth_version = auth_version + 1 where username = :username"
                         + (List.of("OWNER", "EMPLOYEE").contains(role) ? " and role = :role" : ""))

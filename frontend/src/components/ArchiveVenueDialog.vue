@@ -38,7 +38,7 @@ onMounted(() => { dialog.value?.showModal(); void check() })
   </dialog>
 </template>
 <style scoped>
-.archive-dialog { width:min(490px,calc(100% - 32px)); max-height:85vh; overflow:auto; background:var(--white,white); color:var(--ink); padding:26px; border:1px solid var(--line); border-radius:18px; }
+.archive-dialog { width:min(490px,calc(100% - 32px)); max-height:85vh; overflow:auto; background:var(--white,var(--night-panel, white)); color:var(--ink); padding:26px; border:1px solid var(--line); border-radius:18px; }
 .archive-dialog { margin:auto; }
-.archive-dialog::backdrop { background:#14293d80; }
+.archive-dialog::backdrop { background:var(--night-accent-surface-50, #14293d80); }
 </style>

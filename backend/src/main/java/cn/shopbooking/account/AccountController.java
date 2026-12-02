@@ -9,6 +9,9 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/v1/admin")
 public class AccountController {
+    public record Delete(String confirmation) {}
+    @DeleteMapping("/accounts/{role}/{username}") @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@AuthenticationPrincipal Accounts.Viewer viewer, @PathVariable String role, @PathVariable String username, @RequestBody Delete input) { accounts.delete(viewer, role, username, input.confirmation()); }
     public record Status(Boolean enabled) {}
     public record Password(String password) {}
     public record ChangePassword(String oldPassword, String newPassword) {}

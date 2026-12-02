@@ -109,6 +109,7 @@ public class PlatformOperations {
     }
     @Transactional
     public ShopService.Shop submit(long id, boolean publish) {
+        if (publish && !shops.get(id).setupComplete()) throw ApiException.conflict("SETUP_INCOMPLETE", "请先保存店铺名称和预约链接。");
         requireMerchant(id); shops.lockConfiguration(id);
         var shop = shops.get(id);
         if (shop.merchantState().equals("DELETED")) throw ApiException.conflict("MERCHANT_REMOVED", "商家已删除，请联系管理员恢复。");

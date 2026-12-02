@@ -28,7 +28,7 @@ async function submit() {
 <template>
   <SiteHeader show-home />
   <main id="main" class="narrow page-space panel auth-panel">
-    <p class="section-label">有约 · 我的安排</p><h1>{{ register ? '注册校园账号' : '校园账号登录' }}</h1>
+    <p class="section-label">时宜 · 我的安排</p><h1>{{ register ? '注册校园账号' : '校园账号登录' }}</h1>
     <p class="muted">用同一个账号预约空间和服务，在“我的安排”查看时间表、取消预约和发起同馆交流。</p>
     <form class="form-stack" @submit.prevent="submit">
       <label>校园账号<input v-model.trim="username" required minlength="3" maxlength="80" autocomplete="username" autocapitalize="none" /></label>

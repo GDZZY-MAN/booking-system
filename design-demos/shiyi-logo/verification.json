@@ -1,0 +1,79 @@
+{
+  "results": [
+    {
+      "width": 1440,
+      "route": "/",
+      "brand": "时宜",
+      "passed": true
+    },
+    {
+      "width": 1440,
+      "route": "/services",
+      "brand": "时宜",
+      "passed": true
+    },
+    {
+      "width": 1440,
+      "route": "/reader/login",
+      "brand": "时宜",
+      "passed": true
+    },
+    {
+      "width": 1440,
+      "route": "/admin/login",
+      "brand": "时宜",
+      "passed": true
+    },
+    {
+      "width": 390,
+      "route": "/",
+      "brand": "时宜",
+      "passed": true
+    },
+    {
+      "width": 390,
+      "route": "/services",
+      "brand": "时宜",
+      "passed": true
+    },
+    {
+      "width": 390,
+      "route": "/reader/login",
+      "brand": "时宜",
+      "passed": true
+    },
+    {
+      "width": 390,
+      "route": "/admin/login",
+      "brand": "时宜",
+      "passed": true
+    },
+    {
+      "width": 320,
+      "route": "/",
+      "brand": "时宜",
+      "passed": true
+    },
+    {
+      "width": 320,
+      "route": "/services",
+      "brand": "时宜",
+      "passed": true
+    },
+    {
+      "width": 320,
+      "route": "/reader/login",
+      "brand": "时宜",
+      "passed": true
+    },
+    {
+      "width": 320,
+      "route": "/admin/login",
+      "brand": "时宜",
+      "passed": true
+    }
+  ],
+  "assets": true,
+  "homeLink": true,
+  "pageErrors": []
+}

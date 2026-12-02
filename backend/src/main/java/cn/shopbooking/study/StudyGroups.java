@@ -10,7 +10,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class StudyGroups {
-    public record Group(UUID id,String title,String state,int version,OffsetDateTime expiresAt,String notice,boolean owner,UUID joinToken,List<Member> members,List<TimeWindows.Window> common,List<Assignment> assignments,Activity activity) {}
+    public record Group(UUID id,String title,String state,int version,OffsetDateTime expiresAt,String notice,boolean owner,UUID joinToken,List<Member> members,List<TimeWindows.Window> common,List<Assignment> assignments,Activity activity,String kind,Recruitment recruitment,List<String> scheduleWarnings) {}
+    public record Recruitment(String description,OffsetDateTime startsAt,OffsetDateTime endsAt,int capacity,String state,int version) {}
+    Recruitment recruitment(UUID id) {return db.sql("select description,starts_at,ends_at,capacity,state,version from study_recruitment where group_id=?").param(id).query(Recruitment.class).optional().orElse(null);}
+    private void restoreRecruitTime(UUID id) {var r=recruitment(id);if(r!=null) db.sql("update study_group set activity_state='PROPOSED',activity_start=?,activity_end=? where id=? and activity_state='DRAFT' and state in ('DRAFT','CONFIRMING')").params(r.startsAt(),r.endsAt(),id).update();}
     public record Member(UUID publicId,String nickname,String state,boolean mine,boolean confirmed,boolean timetableReady,boolean hasReservation,boolean enabled,boolean requested,boolean timeConfirmed) {}
     public record Activity(String goal,int durationMinutes,LocalDate weekStart,String state,int version,OffsetDateTime startsAt,OffsetDateTime endsAt,boolean conflict) {}
     public record ActivitySettings(int version,String goal,int durationMinutes,LocalDate weekStart) {}
@@ -24,10 +27,9 @@ public class StudyGroups {
     private boolean timeConflict(UUID id,ActivityData a) {
         if(a.startsAt()==null || !a.endsAt().isAfter(clock.now())) return false;
         var people=members(id);
-        if(people.size()<2) return true;
         for(long r:people) {
             for(long other:people) if(r!=other && study.blocked(r,other)) return true;
-            if(!TimeWindows.contains(study.free(r,a.weekStart(),id),a.startsAt().isBefore(clock.now())?clock.now():a.startsAt(),a.endsAt())) return true;
+            if(!TimeWindows.contains(recruitment(id)==null?study.free(r,a.weekStart(),id):study.recruitmentFree(r,a.weekStart(),id),a.startsAt().isBefore(clock.now())?clock.now():a.startsAt(),a.endsAt())) return true;
         }
         return false;
     }
@@ -46,6 +48,9 @@ public class StudyGroups {
     public StudyGroups(JdbcClient db,SeatLifecycle clock,StudyPartners study,Libraries libraries,SeatReservations reservations) {this.db=db;this.clock=clock;this.study=study;this.libraries=libraries;this.reservations=reservations;}
     static void invalidate(JdbcClient db,UUID id,String reason) {
         resetActivity(db,id,false);
+        invalidateSeats(db,id,reason);
+    }
+    private static void invalidateSeats(JdbcClient db,UUID id,String reason) {
         db.sql("update study_group set state='DRAFT',version=version+1,expires_at=null,notice=? where id=? and state in ('DRAFT','CONFIRMING')").params(reason,id).update();
         db.sql("update study_group_member set confirmed_version=null where group_id=?").param(id).update();
         db.sql("delete from study_group_seat where group_id=? and exists(select 1 from study_group where id=? and state='DRAFT')").params(id,id).update();
@@ -72,8 +77,8 @@ public class StudyGroups {
     public Group get(long reader,UUID id) {
         clock.lock(); access(reader,id); var g=row(id);
         if("CONFIRMING".equals(g.state()) && !g.expiresAt().isAfter(clock.now())) {invalidate(db,id,"方案已过期，请重新选择。");g=row(id);}
-        var activity=activityData(id);
-        if("PROPOSED".equals(activity.state()) && (!activity.startsAt().isAfter(clock.now()) || timeConflict(id,activity))) {
+        restoreRecruitTime(id); var activity=activityData(id);
+        if(recruitment(id)==null && "PROPOSED".equals(activity.state()) && !activity.startsAt().isAfter(clock.now())) {
             resetActivity(db,id,false);db.sql("update study_group set notice='原候选时间已不可用，请重新提议。' where id=?").param(id).update();activity=activityData(id);g=row(id);
         }
         final int version=g.version();
@@ -97,7 +102,7 @@ public class StudyGroups {
         }
         return new Group(g.id(),g.title(),g.state(),g.version(),g.expiresAt(),g.notice(),g.ownerId()==reader,g.ownerId()==reader?g.joinToken():null,people,
                 joined && !List.of("BOOKED","CLOSED").contains(g.state())?common(id):List.of(),assigned,
-                new Activity(activity.goal(),activity.durationMinutes(),activity.weekStart(),activity.state(),activity.version(),joined?activity.startsAt():null,joined?activity.endsAt():null,joined && timeConflict(id,activity)));
+                new Activity(activity.goal(),activity.durationMinutes(),activity.weekStart(),activity.state(),activity.version(),joined?activity.startsAt():null,joined?activity.endsAt():null,joined && timeConflict(id,activity)),db.sql("select kind from study_group where id=?").param(id).query(String.class).single(),recruitment(id),recruitment(id)==null?List.of():study.recruitmentWarnings(reader,recruitment(id).startsAt(),recruitment(id).endsAt()));
     }
     @Transactional
     public List<Group> mine(long reader) {return db.sql("select group_id from study_group_member where reader_id=? order by group_id").param(reader).query(UUID.class).list().stream().map(id->get(reader,id)).toList();}
@@ -129,7 +134,7 @@ public class StudyGroups {
             db.sql("insert into study_group_member(group_id,reader_id,state,requested) values(?,?,'PENDING',false)").params(id,other).update();
             db.sql("insert into study_notification(reader_id,group_id,body,created_at) values(?,?,?,?)").params(other,id,"收到组队邀请，请进入小组申请加入。",clock.now()).update();
         }
-        db.sql("update study_group set schedule_week=? where id=?").params(study.week(),id).update();
+        db.sql("update study_group set schedule_week=?,kind=case when exists(select 1 from reader_chat where id=source_chat and context='STUDY') then 'PARTNER' else 'FRIENDS' end where id=?").params(study.week(),id).update();
         return get(reader,id);
     }
     @Transactional
@@ -153,6 +158,7 @@ public class StudyGroups {
     @Transactional
     public Group join(long reader,UUID token) {
         clock.lock(); UUID id=db.sql("select id from study_group where join_token=? and state in ('DRAFT','CONFIRMING')").param(token).query(UUID.class).optional().orElseThrow(()->ApiException.missing("邀请链接已失效。"));
+        if(recruitment(id)!=null) throw ApiException.invalid("请在小组招募页核对最新时间后申请加入。");
         study.ensureProfile(reader);
         if(study.blocked(reader,row(id).ownerId())) throw ApiException.missing("邀请链接不可用。");
         if(db.sql("select exists(select 1 from study_group_member where group_id=? and reader_id=? and requested)").params(id,reader).query(Boolean.class).single()) return get(reader,id);
@@ -165,6 +171,7 @@ public class StudyGroups {
     @Transactional
     public Group request(long reader,UUID id) {
         clock.lock();editable(reader,id,false);
+        if(recruitment(id)!=null) throw ApiException.invalid("请在小组招募页重新确认活动时间。");
         if(db.sql("select requested from study_group_member where group_id=? and reader_id=?").params(id,reader).query(Boolean.class).single()) return get(reader,id);
         db.sql("update study_group_member set requested=true where group_id=? and reader_id=?").params(id,reader).update();
         db.sql("insert into study_notification(reader_id,group_id,body,created_at) values(?,?,?,?)").params(row(id).ownerId(),id,"受邀成员已申请加入，请审核。",clock.now()).update();
@@ -176,12 +183,19 @@ public class StudyGroups {
         if(!db.sql("select exists(select 1 from study_group_member where group_id=? and reader_id=? and state='PENDING')").params(id,other).query(Boolean.class).single()) throw ApiException.invalid("申请已变化。");
         if(accept) {
             if(!db.sql("select requested from study_group_member where group_id=? and reader_id=?").params(id,other).query(Boolean.class).single()) throw ApiException.invalid("需要对方先同意加入邀请。");
+            var recruitment=recruitment(id);
+            if(recruitment!=null) {
+                int applied=db.sql("select coalesce(applied_recruit_version,0) from study_group_member where group_id=? and reader_id=?").params(id,other).query(Integer.class).single();
+                if(applied!=recruitment.version()) throw ApiException.conflict("RECRUIT_CHANGED","活动时间已变化，请申请人重新确认。");
+                requireRecruitAvailable(other,id,recruitment);
+                if(members(id).size()>=recruitment.capacity()) throw ApiException.conflict("GROUP_FULL","小组人数已满。");
+            }
             if(members(id).size()>=6) throw ApiException.conflict("GROUP_FULL","每组最多6人。");
             for(long r:members(id)) if(study.blocked(r,other)) throw ApiException.conflict("MEMBER_UNAVAILABLE","无法接纳该成员。");
             if(!study.enabled(other)) throw ApiException.invalid("该账号暂不可加入。");
             db.sql("update study_group_member set state='JOINED' where group_id=? and reader_id=?").params(id,other).update();
         } else db.sql("delete from study_group_member where group_id=? and reader_id=?").params(id,other).update();
-        if(accept) {resetActivity(db,id,true);invalidate(db,id,"正式成员发生变化，请重新约定时间及座位方案。");}
+        if(accept) membershipChanged(id);
         notifyMembers(id,"小组成员已更新。"); return get(reader,id);
     }
     public List<Plan> plans(long reader,UUID id) {
@@ -283,15 +297,30 @@ public class StudyGroups {
         clock.lock(); var g=editable(reader,id,false);
         if(!members(id).contains(reader)) {db.sql("delete from study_group_member where group_id=? and reader_id=?").params(id,reader).update();return;}
         if(g.ownerId()==reader) {db.sql("update study_group set activity_state='CANCELLED',activity_version=activity_version+1 where id=?").param(id).update();db.sql("update study_group set state='CLOSED',version=version+1,notice='发起人已关闭小组。' where id=?").param(id).update();notifyMembers(id,"小组已关闭。");}
-        else {resetActivity(db,id,true);db.sql("delete from study_group_member where group_id=? and reader_id=?").params(id,reader).update();invalidate(db,id,"有成员退出，请重新选择方案。");notifyMembers(id,"有成员退出小组。");}
+        else {db.sql("delete from study_group_member where group_id=? and reader_id=?").params(id,reader).update();membershipChanged(id);notifyMembers(id,"有成员退出小组。");}
+    }
+    private void membershipChanged(UUID id) {
+        invalidateSeats(db,id,"成员已更新，已有时间确认保留；请核对当前确认进度。");
+        refreshTimeState(id);
+    }
+    private void refreshTimeState(UUID id) {
+        var a=activityData(id);
+        if(!List.of("PROPOSED","CONFIRMED").contains(a.state())) return;
+        int pending=db.sql("select count(*) from study_group_member where group_id=? and state='JOINED' and activity_confirmed_version is distinct from ?").params(id,a.version()).query(Integer.class).single();
+        boolean confirmed=members(id).size()>=2 && pending==0;
+        db.sql("update study_group set activity_state=? where id=?").params(confirmed?"CONFIRMED":"PROPOSED",id).update();
     }
     @Transactional
     public Group settings(long reader,UUID id,ActivitySettings input) {
         clock.lock(); editable(reader,id,true);var a=activityData(id);
+        if(recruitment(id)!=null) throw ApiException.invalid("请使用调整招募时间修改活动。");
         if(input.version()!=a.version()) throw ApiException.conflict("GROUP_CHANGED","活动已变化，请刷新。");
         study.requireWeek(input.weekStart());
         if(input.durationMinutes()<15 || input.durationMinutes()>480) throw ApiException.invalid("活动时长须为15–480分钟。");
         String goal=Inputs.required(input.goal(),100,"活动目标");
+        if(a.durationMinutes()==input.durationMinutes() && a.weekStart().equals(input.weekStart())) {
+            db.sql("update study_group set activity_goal=? where id=?").params(goal,id).update();return get(reader,id);
+        }
         invalidate(db,id,"活动要求已更新，请重新约定时间。");resetActivity(db,id,true);
         db.sql("update study_group set activity_goal=?,duration_minutes=?,schedule_week=? where id=?")
                 .params(goal,input.durationMinutes(),input.weekStart(),id).update();
@@ -300,6 +329,7 @@ public class StudyGroups {
     @Transactional
     public Group proposeTime(long reader,UUID id,TimeSelection input) {
         clock.lock();editable(reader,id,true);var a=activityData(id);
+        if(recruitment(id)!=null) throw ApiException.invalid("请使用调整招募时间修改活动。");
         if(input.version()!=a.version()) throw ApiException.conflict("GROUP_CHANGED","活动已变化，请刷新。");
         if(input.startsAt()==null || !input.startsAt().isAfter(clock.now()) || input.startsAt().getSecond()!=0 || input.startsAt().getNano()!=0)
             throw ApiException.invalid("请选择未来的完整分钟时间。");
@@ -315,9 +345,9 @@ public class StudyGroups {
         if(!members(id).contains(reader)) throw new ApiException(403,"FORBIDDEN","正式加入小组后才能确认。");
         if(a.version()==version && a.state().equals("CONFIRMED")) return get(reader,id);
         if(a.version()!=version || !a.state().equals("PROPOSED")) throw ApiException.conflict("GROUP_CHANGED","活动时间已变化，请刷新。");
-        if(!a.startsAt().isAfter(clock.now()) || timeConflict(id,a)) {
-            resetActivity(db,id,false);return get(reader,id);
-        }
+        if(!a.startsAt().isAfter(clock.now())) throw ApiException.conflict("TIME_UNAVAILABLE","活动已开始，请重新约定未来时间。");
+        if(!study.enabled(reader)) throw ApiException.conflict("MEMBER_UNAVAILABLE","账号暂不可用。");
+        for(long other:members(id)) if(other!=reader && study.blocked(reader,other)) throw ApiException.conflict("MEMBER_UNAVAILABLE","成员联系状态发生变化，请先处理成员关系。");
         db.sql("update study_group_member set activity_confirmed_version=? where group_id=? and reader_id=?").params(version,id,reader).update();
         int pending=db.sql("select count(*) from study_group_member where group_id=? and state='JOINED' and activity_confirmed_version is distinct from ?")
                 .params(id,version).query(Integer.class).single();
@@ -331,8 +361,11 @@ public class StudyGroups {
     public Group declineTime(long reader,UUID id,int version) {
         clock.lock();editable(reader,id,false);var a=activityData(id);
         if(!members(id).contains(reader)) throw new ApiException(403,"FORBIDDEN","正式成员才能反馈时间。");
-        if(a.version()!=version || !a.state().equals("PROPOSED")) throw ApiException.conflict("GROUP_CHANGED","活动时间已变化，请刷新。");
-        resetActivity(db,id,false);db.sql("update study_group set notice='有成员反馈时间不方便，请重新提议。' where id=?").param(id).update();notifyMembers(id,"有成员反馈时间不方便，请重新提议。");return get(reader,id);
+        if(a.version()!=version || !List.of("PROPOSED","CONFIRMED").contains(a.state())) throw ApiException.conflict("GROUP_CHANGED","活动时间已变化，请刷新。");
+        if(!a.startsAt().isAfter(clock.now())) throw ApiException.conflict("TIME_UNAVAILABLE","活动已开始，不能修改表态。");
+        invalidateSeats(db,id,"有成员反馈时间不方便，请协商时间；其他成员的确认保留。");
+        db.sql("update study_group_member set activity_confirmed_version=null where group_id=? and reader_id=?").params(id,reader).update();
+        refreshTimeState(id);notifyMembers(id,"有成员反馈时间不方便，请协商时间。");return get(reader,id);
     }
     @Transactional
     public List<Arrangement> arrangements(long reader) {
@@ -343,4 +376,26 @@ public class StudyGroups {
     }
     public List<Notification> notifications(long reader) {return db.sql("select id,group_id,body,seen,created_at from study_notification where reader_id=? order by id desc limit 100").param(reader).query(Notification.class).list();}
     public void seen(long reader,long id) {db.sql("update study_notification set seen=true where reader_id=? and id=?").params(reader,id).update();}
+
+    void requireRecruitAvailable(long reader,UUID id,Recruitment r) {
+        if(!study.enabled(reader) || !r.startsAt().isAfter(clock.now())) throw ApiException.invalid("活动已开始或账号不可用。");
+        LocalDate week=r.startsAt().atZoneSameInstant(StudyPartners.ZONE).toLocalDate().with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY));
+        study.requireWeek(week);
+        if(!TimeWindows.contains(study.recruitmentFree(reader,week,id),r.startsAt(),r.endsAt())) throw ApiException.conflict("TIME_UNAVAILABLE","活动时间与私人安排、已有预约或已确认的活动冲突，请调整时间。");
+    }
+    @Transactional
+    public Group applyRecruit(long reader,UUID id,int version) {
+        clock.lock();var g=row(id);var r=recruitment(id);
+        if(r==null || !"OPEN".equals(r.state()) || !List.of("DRAFT","CONFIRMING").contains(g.state()) || !study.enabled(g.ownerId())) throw ApiException.missing("小组当前未开放招募。");
+        if(r.version()!=version) throw ApiException.conflict("RECRUIT_CHANGED","招募已更新，请刷新后重新申请。");
+        if(members(id).contains(reader)) return get(reader,id);
+        if(members(id).size()>=r.capacity()) throw ApiException.conflict("GROUP_FULL","小组人数已满。");
+        for(long other:members(id)) if(study.blocked(reader,other)) throw ApiException.missing("无法申请该小组。");
+        study.ensureProfile(reader);requireRecruitAvailable(reader,id,r);
+        if(db.sql("select exists(select 1 from study_group_member where group_id=? and reader_id=? and requested and applied_recruit_version=?)").params(id,reader,version).query(Boolean.class).single()) return get(reader,id);
+        if(db.sql("select count(*) from study_group_member where group_id=?").param(id).query(Integer.class).single()>=30 && !db.sql("select exists(select 1 from study_group_member where group_id=? and reader_id=?)").params(id,reader).query(Boolean.class).single()) throw ApiException.conflict("GROUP_FULL","申请人数已满。");
+        db.sql("insert into study_group_member(group_id,reader_id,state,requested,applied_recruit_version) values(?,?,'PENDING',true,?) on conflict(group_id,reader_id) do update set requested=true,applied_recruit_version=excluded.applied_recruit_version").params(id,reader,version).update();
+        db.sql("insert into study_notification(reader_id,group_id,body,created_at) values(?,?,?,?)").params(g.ownerId(),id,"有同学申请加入学习小组，请审核。",clock.now()).update();
+        return get(reader,id);
+    }
 }

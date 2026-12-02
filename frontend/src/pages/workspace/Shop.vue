@@ -5,7 +5,7 @@ import DiscoveryEditor from '../../components/DiscoveryEditor.vue'
 
 const shop = ref<Shop>()
 const setup = ref<Setup>()
-const name = ref('')
+const name = ref(''), slug = ref('')
 const description = ref('')
 const error = ref('')
 const setupError = ref('')
@@ -24,7 +24,7 @@ async function load() {
   loading.value = true
   try {
     shop.value = await api<Shop>('/owner/shop')
-    name.value = shop.value.name
+    name.value = shop.value.setupComplete ? shop.value.name : ''; slug.value = shop.value.setupComplete ? shop.value.slug : ''
     description.value = shop.value.description
   } catch (issue) { error.value = message(issue) }
   finally { loading.value = false }
@@ -36,7 +36,7 @@ async function save(publication?: boolean) {
   notice.value = ''
   try {
     if (publication === undefined) {
-      shop.value = await api<Shop>('/owner/shop', 'PUT', { name: name.value, description: description.value })
+      shop.value = await api<Shop>('/owner/shop', 'PUT', { name: name.value, description: description.value, slug: slug.value })
       notice.value = '店铺资料已保存。'
     } else {
       shop.value = await api<Shop>('/owner/shop/publication', 'PUT', { published: publication })
@@ -54,6 +54,7 @@ void loadSetup()
 
 <template>
   <div class="workspace-stack">
+    <p v-if="shop && !shop.setupComplete" class="notice">账号已创建。先保存店铺资料，再添加服务与员工排班；下次登录可继续填写。</p>
     <DiscoveryEditor area="service" />
     <section class="panel">
       <div class="panel-heading"><h2>店铺与入驻审核</h2><span v-if="shop" class="status" :class="{ live: shop.published }">{{ merchantStates[shop.merchantState] }}{{ shop.merchantState === 'APPROVED' ? shop.published ? ' · 营业中' : ' · 已暂停' : '' }}</span></div>
@@ -67,6 +68,7 @@ void loadSetup()
       <template v-if="shop">
         <form class="form-stack" @submit.prevent="save()">
           <label>店铺名称<input v-model.trim="name" required maxlength="80" /></label>
+          <label>预约链接标识<input v-model.trim="slug" :readonly="shop.setupComplete" required minlength="3" maxlength="60" pattern="[a-z0-9][a-z0-9\-]{1,58}[a-z0-9]" placeholder="例如 qinghe-studio" /><small class="muted">保存后固定为 /s/{{ slug || '你的店铺标识' }}，审核通过后可分享。</small></label>
           <label>店铺介绍<textarea v-model.trim="description" rows="3" maxlength="500" placeholder="顾客打开预约页时看到的介绍"></textarea></label>
           <div><button class="button button-dark" :disabled="pending">保存店铺资料</button></div>
         </form>
@@ -83,7 +85,7 @@ void loadSetup()
       </ol>
       <p v-else class="muted" role="status">正在检查开通进度…</p>
       <div class="actions">
-        <button v-if="!shop.published && !['PENDING', 'SUSPENDED'].includes(shop.merchantState)" class="button button-dark" :disabled="pending || !setup?.hasBookableEmployee" @click="save(true)">{{ shop.merchantState === 'APPROVED' ? '恢复接收预约' : shop.merchantState === 'REJECTED' ? '重新提交审核' : '提交入驻审核' }}</button>
+        <button v-if="!shop.published && !['PENDING', 'SUSPENDED'].includes(shop.merchantState)" class="button button-dark" :disabled="pending || !shop.setupComplete || !setup?.hasBookableEmployee" @click="save(true)">{{ shop.merchantState === 'APPROVED' ? '恢复接收预约' : shop.merchantState === 'REJECTED' ? '重新提交审核' : '提交入驻审核' }}</button>
         <button v-if="shop.merchantState === 'PENDING'" class="button button-outline" :disabled="pending" @click="save(false)">撤回申请</button>
         <button v-if="shop.published" class="button button-ghost" :disabled="pending" @click="save(false)">暂停接单</button>
       </div>

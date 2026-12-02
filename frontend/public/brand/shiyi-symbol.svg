@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="title">
+  <title id="title">时宜 · 宜窗</title>
+  <g fill="#17191c">
+    <path d="M112 24H144V48H200C217.67 48 232 62.33 232 80V104H192V88H64V104H24V80C24 62.33 38.33 48 56 48H112V24Z"/>
+    <path fill-rule="evenodd" d="M56 116H200V224H56V116Z M92 144V160H164V144H92Z M92 180V196H164V180H92Z"/>
+  </g>
+</svg>

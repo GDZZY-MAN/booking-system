@@ -283,6 +283,29 @@ class SeatReservationsTest {
     }
 
     @Test
+    void savedLayoutCanChangeFacilitiesAndAislesWithoutLosingReservations() {
+        clock.at("2030-06-01T00:00:00Z");
+        var venue = platform.createVenue(new cn.shopbooking.shop.PlatformOperations.NewVenue("持续编辑测试", "editable-layout"));
+        var seat = libraries.saveSeat(venue.id(), null, new Libraries.SeatInput("A01","东区",false,false,true,1,1,1));
+        libraries.updateLayout(venue.id(), java.util.List.of(new Libraries.LayoutEdit(seat.id(),true,true,false,false,false,false)));
+        assertTrue(libraries.seats(venue.id()).getFirst().nearWindow());
+        assertEquals("LAYOUT_CHANGED", assertThrows(ApiException.class, () -> libraries.updateLayout(venue.id(),java.util.List.of(new Libraries.LayoutEdit(seat.id(),false,false,true,false,false,false)))).code());
+        libraries.updateLayout(venue.id(), java.util.List.of(new Libraries.LayoutEdit(seat.id(),true,true,true,true,true,false)));
+        assertTrue(libraries.seats(venue.id()).getFirst().aisle());
+        assertFalse(libraries.seats(venue.id()).getFirst().active());
+        libraries.updateLayout(venue.id(),java.util.List.of(new Libraries.LayoutEdit(seat.id(),true,true,false,true,true,true)));
+        assertTrue(libraries.seats(venue.id()).getFirst().active());
+        libraries.save(venue.id(),new Libraries.Settings(true,480,1200,60));
+        var reader = readers.register(new Accounts.Credentials("layout-reader","reader-pass42"));
+        var booking = reservations.create(reader.readerId(),venue.slug(),request(seat.id(),"2030-06-01T09:00:00+08:00"));
+        assertEquals("SEAT_HAS_RESERVATIONS",assertThrows(ApiException.class, () -> libraries.updateLayout(venue.id(),java.util.List.of(new Libraries.LayoutEdit(seat.id(),true,true,true,true,true,false)))).code());
+        assertFalse(libraries.seats(venue.id()).getFirst().aisle());
+        assertEquals(booking.id(),reservations.mine(reader.readerId()).getFirst().id());
+        libraries.addBatch(venue.id(),java.util.List.of(new Libraries.SeatInput("通道-2","通道",false,false,false,1,1,2,true)));
+        assertTrue(libraries.seats(venue.id()).stream().anyMatch(Libraries.Seat::aisle));
+    }
+
+    @Test
     void batchPlacementIsAtomicAndReservesExistingPositions() throws Exception {
         var space = platform.createVenue(new cn.shopbooking.shop.PlatformOperations.NewVenue("布局测试", "batch-layout"));
         long id = space.id();
