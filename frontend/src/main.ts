@@ -10,7 +10,12 @@ import './themes.css'
 import './night-surfaces.css'
 import './theme-layout.css'
 import './scene-layout.css'
+import './notebook.css'
+import './headerNavigation.css'
+import './mobile-density.css'
 import { initializeTheme } from './theme'
+import { refreshSession, session } from './session'
+import { workspaceFor } from './api'
 
 initializeTheme()
 
@@ -42,6 +47,7 @@ const router = createRouter({
     { path: '/library-admin/register', redirect: '/admin/login' },
     { path: '/library/:slug', component: () => import('./pages/LibraryReserve.vue'), props: true },
     { path: '/reader', component: () => import('./pages/Reader.vue'), meta: { background: 'public' } },
+    { path: '/reader/timetable', component: () => import('./pages/Timetable.vue'), meta: { background: 'public' } },
     { path: '/reader/study', component: () => import('./pages/Study.vue'), meta: { background: 'public' } },
     { path: '/queue/:id', component: () => import('./pages/QueueProgress.vue') },
     { path: '/reader/recruitments/:id', component: () => import('./pages/RecruitmentDetail.vue') },
@@ -54,6 +60,17 @@ const router = createRouter({
   ],
 })
 
+// Resolve the server session before rendering campus entry pages.
+router.beforeEach(async to => {
+  if (to.path === '/reader/study' && to.query.view === 'profile') return { path: '/reader/timetable', query: { week: to.query.week, returnTo: to.query.returnTo }, replace: true }
+  await refreshSession()
+  const viewer = session.value
+  if (!viewer || viewer.role === 'READER') return
+  const campusEntry = to.path === '/' || to.path === '/welcome'
+  const readerFeature = to.path.startsWith('/reader') && !['/reader/login', '/reader/register'].includes(to.path)
+  const personalQueue = to.path.startsWith('/queue/') || to.path.endsWith('/social')
+  if (campusEntry || readerFeature || personalQueue) return { path: workspaceFor(viewer.role), replace: true }
+})
 installCloudNavigation(router)
 router.afterEach((to, _from, failure) => { if (!failure) discardUnrelatedDraft(to.path, to.query.next) })
 createApp(App).use(router).mount('#app')

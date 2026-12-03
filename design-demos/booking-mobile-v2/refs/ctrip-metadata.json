@@ -1,0 +1,30 @@
+{
+  "name": "ctrip",
+  "id": 379395415,
+  "title": "携程旅行-订酒店机票火车票",
+  "version": "8.98.2",
+  "currentVersionReleaseDate": "2026-11-27T00:21:33Z",
+  "appStoreUrl": "https://apps.apple.com/cn/app/%E6%90%BA%E7%A8%8B%E6%97%85%E8%A1%8C-%E8%AE%A2%E9%85%92%E5%BA%97%E6%9C%BA%E7%A5%A8%E7%81%AB%E8%BD%A6%E7%A5%A8/id379395415?uo=4",
+  "screenshotUrls": [
+    "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/a3/36/88/a3368887-c638-b49c-494d-2a29ecc48e88/1.png/320x480bb.jpg",
+    "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/d3/db/dd/d3dbddd1-02d8-ff1e-277a-4ea4875480e9/2.png/320x480bb.jpg",
+    "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/94/1a/91/941a91a9-4c80-4b6b-16d7-d31d1097db09/123.png/320x480bb.jpg",
+    "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/96/09/47/960947a1-c066-904b-8d40-66ebae041354/4.png/320x480bb.jpg",
+    "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/c6/af/d8/c6afd8bb-0942-389c-7b41-3906b261f2b5/5.png/320x480bb.jpg",
+    "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/4b/2c/11/4b2c1167-995e-9032-e5b9-e1df3487103e/6.png/320x480bb.jpg",
+    "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/bf/1e/c6/bf1ec627-1b03-af56-6b26-74469fd1d43c/7.png/320x480bb.jpg",
+    "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/ae/26/34/ae26341f-caff-4a20-0e91-2a0a2d827f4d/8.png/320x480bb.jpg",
+    "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/43/39/8a/43398a82-acf4-b1e8-c966-c6425c16115e/9.png/320x480bb.jpg"
+  ],
+  "ipadScreenshotUrls": [
+    "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/78/82/d0/7882d0ed-109b-b069-7010-6c59f128c62a/4c43c66d-5e07-4a09-8b89-1a1c3f5ab289_16_12.9_U82f1_U5bf8_Uff08ipad_pro_U7b2c_U4e09_U4ee3_U0029__2732_Uff08_U5bbd_Uff09_U00d72048_Uff08_U9ad8_Uff09_jpg.jpg/552x414bb.jpg",
+    "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/9b/34/0b/9b340b77-82be-d46a-2dca-eeb99adb2c0d/47e0d99a-729e-4eeb-bf80-9d82e633ae7b_12.9_U0027_U00272732_2048_pro-1__U9152_U5e97.jpg/552x414bb.jpg",
+    "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/6c/1c/00/6c1c00f6-eca9-65e3-639b-971f68a6db81/ae04458d-0c6a-4cc3-82e3-7d54b8f10cae_12.9_U0027_U00272732_2048_pro-2__U673a_U7968.jpg/552x414bb.jpg",
+    "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/14/3c/ea/143ceacb-2090-63ff-6b7c-38697c972882/1aeec2b9-49a4-46a7-b58e-c4255b012fd1_12.9_U0027_U00272732_2048_pro-3__U706b_U8f66_U7968.jpg/552x414bb.jpg",
+    "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/38/61/a6/3861a65e-4266-bd2e-677d-c9d486ef8048/57bd17ce-49aa-4cf5-a424-0ee46de31c40_12.9_U0027_U00272732_2048_pro-4__U65c5_U6e38.jpg/552x414bb.jpg",
+    "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/09/fc/33/09fc3305-057e-bd56-4303-1bc72f747554/c5573706-8266-440a-9b10-5eede386da49_12.9_U0027_U00272732_2048_pro-5__U95e8_U7968.png/552x414bb.png",
+    "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/b0/5b/29/b05b29ac-f7ac-0976-5d76-210a73081197/20ef57bf-a2ef-4f14-bf0a-3368e2f281b9_12.9_U0027_U00272732_2048_pro-6__U6c7d_U8f66_U7968_U00b7_U8239_U7968.png/552x414bb.png",
+    "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource221/v4/43/e3/7f/43e37f58-fa2f-4716-e65d-aa84011e5c0f/f0d9fe71-701a-4207-9e49-5f2ce26efb73_12.9_U0027_U00272732_2048_pro-7__U79df_U8f66.jpg/552x414bb.jpg",
+    "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/4c/5e/f1/4c5ef1d1-62c8-6f34-0f47-3b75a4814ae3/a346bb5c-b809-4614-a02b-05fef40fa63e_12.9_U0027_U00272732_2048_pro-8__U793e_U533a.jpg/552x414bb.jpg"
+  ]
+}

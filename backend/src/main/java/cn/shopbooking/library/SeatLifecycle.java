@@ -5,6 +5,8 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,8 +32,16 @@ public class SeatLifecycle {
     }
 
     @Scheduled(fixedDelayString = "${booking.seats.cleanup-ms:60000}", initialDelay = 60000)
+    @EventListener(ApplicationReadyEvent.class)
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void refresh() {
+        refreshLocked();
+    }
+
+    // Mutations expire old rows under their own transaction's lock. Do not open a
+    // second transaction while the caller holds the same advisory lock.
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void refreshLocked() {
         lock();
         OffsetDateTime now = now();
         db.sql("update seat_reservation set status = 'COMPLETED' where status in ('RESERVED', 'ACTIVE') and ends_at <= ?")

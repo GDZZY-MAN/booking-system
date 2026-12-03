@@ -30,6 +30,11 @@ export interface SeatReservation extends Slot {
 export const reservationStatus = {
   RESERVED: '已预约', ACTIVE: '预约时段内', COMPLETED: '已结束', CANCELLED: '已取消',
 }
+export function effectiveReservationStatus(row: SeatReservation, now = Date.now()): SeatReservation['status'] {
+  if (!['RESERVED', 'ACTIVE'].includes(row.status)) return row.status
+  if (Date.parse(row.endsAt) <= now) return 'COMPLETED'
+  return Date.parse(row.startsAt) <= now ? 'ACTIVE' : 'RESERVED'
+}
 export function currentReservation(reservations: SeatReservation[]) {
   return reservations.find(row => ['RESERVED', 'ACTIVE'].includes(row.status) && Date.parse(row.endsAt) > Date.now())
 }

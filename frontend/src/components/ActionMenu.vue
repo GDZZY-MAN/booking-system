@@ -7,7 +7,7 @@ const menu = ref<HTMLDetailsElement>()
 function close(focus = false) {
   if (!menu.value?.open) return
   menu.value.open = false
-  if (focus) menu.value.querySelector('summary')?.focus()
+  if (focus) menu.value.querySelector('summary')?.focus({ preventScroll: true })
 }
 function outside(event: PointerEvent) {
   if (!menu.value?.contains(event.target as Node)) close()

@@ -5,7 +5,7 @@ function choose(id: ThemeId, event: MouseEvent) {
   const menu = (event.currentTarget as HTMLElement).closest('details')
   if (menu) {
     menu.open = false
-    menu.querySelector('summary')?.focus()
+    menu.querySelector('summary')?.focus({ preventScroll: true })
   }
 }
 </script>

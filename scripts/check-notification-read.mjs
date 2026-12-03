@@ -22,13 +22,15 @@ try{
  let marks=0;page.on('request',r=>{if(r.method()==='POST' && r.url().includes('/groups/notifications/') && r.url().endsWith('/seen'))marks++})
  await page.goto(origin+'/reader/messages')
  await page.getByRole('button',{name:'查看并标记已读',exact:true}).first().waitFor()
+ await page.evaluate(id=>{const router=document.querySelector('#app').__vue_app__.config.globalProperties.$router;let remove;remove=router.beforeResolve(to=>to.path==='/reader/groups/'+id?new Promise(resolve=>{window.__releaseNotificationNavigation=()=>{remove();resolve()}}):undefined)},target.groupId)
  const response=page.waitForResponse(r=>r.url().endsWith('/groups/notifications/'+target.id+'/seen') && r.request().method()==='POST')
  await page.getByRole('button',{name:'查看并标记已读',exact:true}).first().evaluate(b=>{b.click();b.click()})
+ await page.getByText('组队通知 · 1 条未读',{exact:true}).waitFor()
+ await page.waitForFunction(()=>typeof window.__releaseNotificationNavigation==='function')
+ await page.evaluate(()=>window.__releaseNotificationNavigation())
  await page.waitForURL(url=>url.pathname==='/reader/groups/'+target.groupId)
  const r=await response;assert.equal(r.status(),200);assert.equal(await r.text(),'');assert.equal(marks,1)
  assert((await call(owner,'/reader/groups/notifications')).find(n=>n.id===target.id).seen)
- const unread=await page.evaluate(async()=>{const m=await import('/src/readerInbox.ts');return m.inboxGroups.value.filter(n=>!n.seen).length})
- assert.equal(unread,1,'Unread count updates immediately after replacing shallowRef array')
  await page.goto(origin+'/reader/messages')
  await page.getByRole('button',{name:'查看小组',exact:true}).waitFor()
  await page.getByRole('button',{name:'查看小组',exact:true}).click()
@@ -36,8 +38,10 @@ try{
  await page.goto(origin+'/reader/messages')
  const pattern='**/api/v1/reader/groups/notifications/'+other.id+'/seen'
  await page.route(pattern,r=>r.fulfill({status:503,contentType:'application/json',body:JSON.stringify({code:'TEMPORARY',message:'测试：暂时无法保存已读状态'})}))
+ const failed=page.waitForResponse(r=>r.request().method()==='POST' && r.url().includes('/groups/notifications/') && r.url().endsWith('/seen'))
  await page.getByRole('button',{name:'查看并标记已读',exact:true}).click()
- await page.getByText('测试：暂时无法保存已读状态',{exact:true}).waitFor()
+ const failedResult=await failed;assert.equal(failedResult.status(),503,'Mocked failure: '+failedResult.url())
+ await page.getByRole('alert').filter({hasText:'测试：暂时无法保存已读状态'}).waitFor({timeout:3000})
  assert.equal(new URL(page.url()).pathname,'/reader/messages');assert(!(await call(owner,'/reader/groups/notifications')).find(n=>n.id===other.id).seen)
  await page.unroute(pattern)
  await page.getByRole('button',{name:'查看并标记已读',exact:true}).click()
@@ -57,6 +61,7 @@ try{
  }
  assert.deepEqual(errors,[])
  console.log('PASS: empty 200/204, JSON, invalid JSON versus actual network failure, mark-read navigation, unread count, duplicate clicks, already-read view, failure and retry')
+}catch(e){console.error('Notification debug:',await Promise.all(owner.pages().map(async p=>({url:p.url(),alerts:await p.locator('[role=alert]').allTextContents()}))));throw e
 }finally{
  for(const id of groups)await call(owner,'/reader/groups/'+id+'/leave','POST').catch(()=>{})
  await browser.close()

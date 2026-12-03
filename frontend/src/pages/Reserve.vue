@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { ApiError, api, dayOf, message, newRequestKey, priceLabel, timeRange, today, type PublicShop, type Receipt, type Slot, type Viewer } from '../api'
+import { ApiError, api, dayOf, message, newRequestKey, priceLabel, timeOf, timeRange, today, type PublicShop, type Receipt, type Slot, type Viewer } from '../api'
 import { useRoute, useRouter } from 'vue-router'
 import { saveDraft, takeDraft } from '../bookingDraft'
 const route = useRoute()
 const router = useRouter()
-import { serviceCategories, serviceTypeLabel, type ServiceReview } from '../campus'
+import { serviceTypeLabel, type ServiceReview } from '../campus'
 import SiteHeader from '../components/SiteHeader.vue'
 import { defaultBrand, type ShopBrand } from '../branding'
 import AppointmentWait from '../components/AppointmentWait.vue'
@@ -43,6 +43,16 @@ const loadingSlots = ref(false)
 const submitting = ref(false)
 const service = computed(() => shop.value?.services.find(item => item.id === serviceId.value))
 const selectedSlot = computed(() => slots.value.find(slot => slot.startsAt === startsAt.value))
+const slotGroups = computed(() => [
+  { label: '上午', from: 0, through: 12 },
+  { label: '下午', from: 12, through: 18 },
+  { label: '晚上', from: 18, through: 24 },
+].map(group => ({ ...group, slots: slots.value.filter(slot => {
+  const hour = Number(timeOf(slot.startsAt).slice(0, 2))
+  return hour >= group.from && hour < group.through
+}) })).filter(group => group.slots.length))
+const selectedDuration = computed(() => selectedSlot.value
+  ? Math.round((Date.parse(selectedSlot.value.endsAt) - Date.parse(selectedSlot.value.startsAt)) / 60000) : 0)
 const selectedPerson = computed(() => staff.value.find(person => person.id === employeeId.value))
 let staffRequest = 0
 let slotsRequest = 0
@@ -181,11 +191,12 @@ void api<ServiceReview[]>(path + '/reviews').then(rows => { reviews.value = rows
       <div class="service-name"><img v-if="brand.logo" :src="brand.logo" class="directory-logo" alt="" />
         <div><p v-if="shop.discovery" class="section-label">{{ serviceTypeLabel(shop.discovery) }}</p><h1>{{ shop.name }}</h1></div></div>
       <p v-if="shop.description" class="preserve-lines muted desktop-only">{{ shop.description }}</p>
-      <details v-if="shop.description" class="mobile-only compact-details service-description booking-first-step"><summary>店铺介绍</summary><p class="preserve-lines">{{ shop.description }}</p></details>
       <p class="service-address">{{ shop.discovery?.address || brand.address || '地点由服务商补充，请预约前确认。' }}</p>
-      <small class="muted">所有时间均为北京时间</small>
-      <details v-if="brand.businessNote" class="compact-details"><summary>营业说明</summary><p class="preserve-lines">{{ brand.businessNote }}</p></details>
+      <small class="muted desktop-only">所有时间均为北京时间</small>
+      <details v-if="brand.businessNote" class="compact-details desktop-only"><summary>营业说明</summary><p class="preserve-lines">{{ brand.businessNote }}</p></details>
+      <details class="mobile-only compact-details mobile-store-details"><summary>店铺介绍与营业说明</summary><p v-if="shop.description" class="preserve-lines">{{ shop.description }}</p><p class="muted">所有时间均为北京时间</p><p v-if="brand.businessNote" class="preserve-lines">{{ brand.businessNote }}</p></details>
     </aside>
+    <MobileSteps v-if="shop && !receipt && !pageError && !loadingPage && bookingMode === 'appointment'" :step="step" :labels="['选择服务', '时间与确认']" :ready="!!service && !!staff.length && !loadingStaff" @change="step = $event" />
     <section v-if="loadingPage || pageError" class="panel reserve-panel">
       <p v-if="loadingPage" role="status">正在加载店铺…</p>
       <template v-else><h1>预约页面暂不可用</h1><p class="muted" role="alert">{{ pageError }}</p>
@@ -201,15 +212,16 @@ void api<ServiceReview[]>(path + '/reviews').then(rows => { reviews.value = rows
         <div><dt>预约编号</dt><dd class="order-id">{{ receipt.id }}</dd></div>
       </dl>
       <p class="notice success">这次服务已加入“我的安排”。</p>
-      <RouterLink class="button button-dark" to="/reader">查看我的安排</RouterLink>
-      <button class="button button-outline" @click="bookAgain">返回店铺</button>
+      <div class="actions"><RouterLink class="button button-dark" to="/reader">查看我的安排</RouterLink>
+        <button class="button button-outline" @click="bookAgain">返回店铺</button></div>
     </section>
     <section v-else-if="shop" class="panel reserve-panel">
       <h2 class="desktop-only">选择预约时间</h2>
-      <MobileSteps v-if="bookingMode==='appointment'" :step="step" :labels="['选择服务', '时间与确认']" :ready="!!service && !!staff.length && !loadingStaff" @change="step = $event" />
+      <div v-if="bookingMode === 'appointment'" class="mobile-only mobile-service-heading"><h2>{{ step === 1 ? '选择服务' : '时间与确认' }}</h2><p v-if="step === 1">查看时长与价格</p></div>
+
       <p v-if="viewer?.role === 'READER'" class="notice success">本次预约将保存到 {{ viewer.username }} 的“我的安排”。</p>
-      <p v-else class="muted">可以先登录校园账号，再选择预约时段。</p>
-      <details v-if="brand.bookingNote" class="mobile-only compact-details booking-about"><summary>预约须知</summary><p class="preserve-lines">{{ brand.bookingNote }}</p></details>
+      <p v-else class="muted">可以先选择服务与时间，提交预约时需登录。</p>
+
       <div class="desktop-only"><BookingNote :note="brand.bookingNote" /></div>
       <p v-if="!shop.services.length" class="notice">店铺暂时没有上架服务，可以稍后回来看看。</p>
       <div class="actions" role="group" aria-label="服务预约方式"><button type="button" class="button button-small" :aria-pressed="bookingMode==='appointment'" @click="bookingMode='appointment'">预约时段</button><button type="button" class="button button-small" :aria-pressed="bookingMode==='queue'" @click="bookingMode='queue'">当天排队</button></div>
@@ -226,7 +238,8 @@ void api<ServiceReview[]>(path + '/reviews').then(rows => { reviews.value = rows
           <fieldset class="mobile-only service-options"><legend class="sr-only">选择服务</legend>
             <label v-for="item in shop.services" :key="item.id" class="service-option">
               <input v-model="serviceId" type="radio" name="service" :value="item.id" @change="loadStaff" />
-              <span><strong>{{ item.name }}</strong><small>{{ item.durationMinutes }} 分钟 · {{ priceLabel(item) }}</small></span>
+              <span class="service-option-copy"><strong>{{ item.name }}</strong><small>{{ item.durationMinutes }} 分钟</small></span>
+              <strong class="service-option-price">{{ priceLabel(item) }}</strong>
             </label>
           </fieldset>
           <p v-if="service && loadingStaff" class="mobile-only muted" role="status">正在查找可预约员工…</p>
@@ -251,13 +264,19 @@ void api<ServiceReview[]>(path + '/reviews').then(rows => { reviews.value = rows
             <p v-if="loadingSlots" class="muted" role="status">正在查询空档…</p>
             <div v-else-if="slotsError" class="notice error" role="alert">{{ slotsError }} <button type="button" class="text-button" @click="loadSlots">重试</button></div>
             <p v-else-if="!slots.length" class="notice">当天没有可预约时段，试试其他日期或员工。</p>
-            <fieldset v-else class="slot-field">
-              <legend>可约时段</legend>
-              <div class="slots">
-                <label v-for="slot in slots" :key="slot.startsAt" class="slot" :class="{ selected: startsAt === slot.startsAt }">
-                  <input v-model="startsAt" type="radio" name="slot" :value="slot.startsAt" /> {{ timeRange(slot) }}
-                </label>
+            <fieldset v-else class="slot-field service-start-times">
+              <legend>选择开始时间</legend>
+              <p class="start-times-note muted">每次服务 {{ service?.durationMinutes }} 分钟，选中后可查看结束时间。</p>
+              <div v-for="group in slotGroups" :key="group.label" class="start-time-group">
+                <h3>{{ group.label }}</h3>
+                <div class="slots">
+                  <label v-for="slot in group.slots" :key="slot.startsAt" class="slot" :class="{ selected: startsAt === slot.startsAt }">
+                    <input v-model="startsAt" type="radio" name="slot" :value="slot.startsAt" :aria-label="timeRange(slot)" />
+                    <span>{{ timeOf(slot.startsAt) }}</span>
+                  </label>
+                </div>
               </div>
+              <p v-if="selectedSlot" class="selected-time-detail" aria-live="polite">{{ timeRange(selectedSlot) }} · 共 {{ selectedDuration }} 分钟</p>
             </fieldset>
           </template>
           <div v-if="startsAt && viewer?.role === 'READER'" class="form-stack guest-fields">
@@ -269,13 +288,14 @@ void api<ServiceReview[]>(path + '/reviews').then(rows => { reviews.value = rows
         </fieldset>
         <p v-if="submitError" class="notice error desktop-only" role="alert">{{ submitError }}</p>
         <AppointmentWait v-if="bookingMode==='appointment'&&selectedSlot&&employeeId" :slug="slug" :employee-id="employeeId" :starts-at="selectedSlot.startsAt" />
-        <p v-if="service && selectedSlot && selectedPerson" class="booking-summary booking-second-step">{{ service.name }} · {{ priceLabel(service) }} · {{ selectedPerson.name }}<br />{{ date }} · {{ timeRange(selectedSlot) }}</p>
+        <p v-if="service && selectedSlot && selectedPerson" class="booking-summary booking-second-step">{{ service.name }} · {{ priceLabel(service) }} · {{ selectedPerson.name }}<br />{{ date }} · {{ timeRange(selectedSlot) }} · 共 {{ selectedDuration }} 分钟</p>
         <button v-if="viewer?.role === 'READER'" type="submit" class="button button-dark desktop-only" :disabled="!startsAt || submitting">{{ submitting ? '正在确认…' : '确认预约' }}</button>
       </form>
       <button v-if="bookingMode==='appointment' && viewer?.role !== 'READER'" type="button" class="button button-dark desktop-only" @click="login">{{ startsAt ? '登录后继续预约' : '校园账号登录' }}</button>
+      <details v-if="brand.bookingNote" class="mobile-only compact-details booking-about"><summary>预约须知</summary><p class="preserve-lines">{{ brand.bookingNote }}</p></details>
     </section>
     <MobileBookingBar v-if="bookingMode==='appointment' && shop?.services.length && !receipt" :title="service ? service.name + ' · ' + priceLabel(service) : '请选择服务项目'"
-      :detail="selectedSlot && selectedPerson ? date + ' · ' + timeRange(selectedSlot) + ' · ' + selectedPerson.name : step === 1 ? '查看时长与价格，选择适合你的服务' : '请选择人员、日期和可约时段'"
+      :detail="selectedSlot && selectedPerson ? date + ' · ' + timeRange(selectedSlot) + ' · 共' + selectedDuration + '分钟 · ' + selectedPerson.name : step === 1 ? '查看时长与价格，选择适合你的服务' : '请选择人员、日期和可约时段'"
       :label="step === 1 ? '下一步' : viewer?.role === 'READER' ? '确认预约' : '登录后预约'"
       :disabled="step === 1 ? !service || !staff.length || loadingStaff : !startsAt || loadingSlots"
       :busy="submitting" :error="submitError" :form="step === 2 && viewer?.role === 'READER' ? 'service-booking-form' : undefined"
@@ -291,3 +311,18 @@ void api<ServiceReview[]>(path + '/reviews').then(rows => { reviews.value = rows
   </section>
   <footer class="store-credit">由 <RouterLink to="/">时宜</RouterLink> 提供预约服务</footer>
 </template>
+
+<style scoped>
+.service-start-times { min-width: 0; }
+.start-times-note { margin: 2px 0 18px; font-size: 13px; line-height: 1.6; }
+.start-time-group + .start-time-group { margin-top: 18px; }
+.start-time-group h3 { margin: 0 0 9px; color: var(--muted); font-size: 13px; font-weight: 400; }
+.service-start-times .slots { grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 8px; }
+.service-start-times .slot { position: relative; min-height: 44px; border-radius: 7px; font-size: 15px; font-weight: 400; box-shadow: none; }
+.service-start-times .slot input { position: absolute; width: 1px; height: 1px; padding: 0; margin: 0; opacity: 0; }
+.service-start-times .slot:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px; }
+.selected-time-detail { margin: 16px 0 0; padding-top: 12px; border-top: 1px solid var(--line); color: var(--ink); font-size: 14px; }
+@media(max-width:760px) {
+  .service-start-times .slots { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+</style>

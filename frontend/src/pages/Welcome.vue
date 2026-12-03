@@ -1,15 +1,35 @@
 <script setup lang="ts">
 import Brand from '../components/Brand.vue'
+import MobileIntro from '../components/MobileIntro.vue'
+import LumenIcon from '../components/ui/LumenIcon.vue'
 import ThemePicker from '../components/ThemePicker.vue'
 import LibraryScene from '../components/ui/LibraryScene.vue'
 import { requestCloud } from '../cloudNavigation'
 import { useRoute } from 'vue-router'
+import { useMobile } from '../mobile'
 const route = useRoute()
+const mobile = useMobile()
 </script>
 <template>
-  <div class="welcome-page lumen-welcome">
+  <div class="mobile-welcome mobile-only">
+    <header class="mobile-welcome-header"><Brand /><RouterLink :to="{path:'/',query:route.query,hash:route.hash}" replace class="mobile-welcome-skip">直接进入</RouterLink></header>
+    <main :id="mobile ? 'main' : undefined">
+      <MobileIntro variant="welcome" title="校园生活，一站安排。" description="从一张座位到一项服务，让每一次预约，都清楚又轻松。">
+        <template #title>校园生活，<br />一站安排。</template>
+      </MobileIntro>
+      <ul class="mobile-welcome-features" aria-label="平台功能">
+        <li><LumenIcon name="seat" /><span>空间与服务预约</span></li>
+        <li><LumenIcon name="calendar" /><span>课表与日程管理</span></li>
+        <li><LumenIcon name="users" /><span>学习同伴与组队</span></li>
+      </ul>
+      <div class="mobile-welcome-entry"><RouterLink :to="{path:'/',query:route.query,hash:route.hash}" replace class="button button-dark" @click.capture="requestCloud($event,'/welcome','/',true)">开始使用</RouterLink><p>无需登录即可浏览，提交预约时需登录。</p></div>
+    </main>
+    <footer class="mobile-welcome-footer"><span>时宜，让时间刚刚好</span><ThemePicker /></footer>
+  </div>
+  <div class="welcome-page lumen-welcome desktop-only">
+    <LibraryScene />
     <header class="welcome-header"><Brand /><div class="welcome-actions"><ThemePicker /><RouterLink :to="{path:'/',query:route.query,hash:route.hash}" replace class="welcome-skip">直接进入</RouterLink></div></header>
-    <main id="main" class="welcome-main"><LibraryScene /><div class="welcome-inner"><div class="welcome-copy"><span class="lumen-eyebrow">时宜 · 校园预约平台</span><h1>校园空间<br /><span>与服务预约</span></h1><p>查看场馆与服务，选择时间，<br />在“我的安排”管理预约。</p><RouterLink :to="{path:'/',query:route.query,hash:route.hash}" replace class="welcome-enter" @click.capture="requestCloud($event,'/welcome','/',true)">进入首页</RouterLink><span class="welcome-features">找座位 / 约服务 / 学习搭子 / 我的安排</span></div></div></main>
+    <main :id="!mobile ? 'main' : undefined" class="welcome-main"><div class="welcome-inner"><div class="welcome-copy"><span class="lumen-eyebrow">时宜 · 校园预约平台</span><h1>校园空间<br /><span>与服务预约</span></h1><p>查看场馆与服务，选择时间，<br />在“我的安排”管理预约。</p><RouterLink :to="{path:'/',query:route.query,hash:route.hash}" replace class="welcome-enter" @click.capture="requestCloud($event,'/welcome','/',true)">进入首页</RouterLink><span class="welcome-features">找座位 / 约服务 / 学习搭子 / 我的安排</span></div></div></main>
     <footer class="welcome-footer">无需登录即可浏览，提交预约时需登录校园账号。</footer>
   </div>
 </template>

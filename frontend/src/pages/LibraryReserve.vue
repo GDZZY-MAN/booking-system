@@ -37,6 +37,7 @@ const error = ref('')
 const slotsError = ref('')
 const seatsError = ref('')
 const actionError = ref('')
+const activeReservationError = ref(false)
 let slotVersion = 0
 let seatVersion = 0
 let retry: { data: string; key: string } | undefined
@@ -72,6 +73,7 @@ async function load() {
   finally { loading.value = false }
 }
 async function loadSlots() {
+  actionError.value = ''; activeReservationError.value = false
   step.value = 1
   const version = ++slotVersion
   ++seatVersion
@@ -112,7 +114,7 @@ async function submit() {
   if (!selected.value || submitting.value) return
   if (viewer.value?.role !== 'READER') { login(); return }
   submitting.value = true
-  actionError.value = ''
+  actionError.value = ''; activeReservationError.value = false
   const input = { seatId: selected.value, startsAt: start.value }
   const data = JSON.stringify(input)
   try {
@@ -123,6 +125,7 @@ async function submit() {
   } catch (issue) {
     if (issue instanceof ApiError && issue.status === 401) { login(); return }
     if (issue instanceof ApiError && issue.code === 'SLOT_UNAVAILABLE') await loadSeats()
+    activeReservationError.value = issue instanceof ApiError && issue.code === 'ACTIVE_RESERVATION_EXISTS'
     actionError.value = message(issue)
   } finally { submitting.value = false }
 }
@@ -198,7 +201,7 @@ void load()
           <section v-if="chosenSeat && chosenSlot" class="booking-summary" aria-live="polite"><h3>确认预约信息</h3>
             <strong>{{ venue.name }} · {{ chosenSeat.label }}</strong><p>{{ chosenSeat.area }} · {{ date }} · {{ timeRange(chosenSlot) }}</p>
           </section>
-          <p v-if="actionError" class="notice error desktop-only" role="alert">{{ actionError }}</p>
+          <p v-if="actionError" class="notice error desktop-only" role="alert">{{ actionError }} <RouterLink v-if="activeReservationError" to="/reader">查看我的安排</RouterLink></p>
           <div class="desktop-only desktop-booking-action" v-if="viewer?.role === 'READER'">
             <p>读者 {{ viewer.username }}</p><button class="button button-dark" :disabled="!selected || submitting" @click="submit">{{ submitting ? '正在预约…' : '确认预约' }}</button>
           </div>

@@ -1,0 +1,12 @@
+import {createRequire} from 'node:module'
+import {readFile,writeFile} from 'node:fs/promises'
+import {pathToFileURL} from 'node:url'
+const {chromium}=createRequire(import.meta.url)('../../.local/browser-tools/node_modules/playwright')
+const root='D:/商家自助预约平台/design-demos/booking-mobile-v2'
+const metadata=[]
+for(const name of ['ctrip','qunar','meituan']){try{metadata.push(JSON.parse(await readFile(root+`/refs/${name}-metadata.json`,'utf8')))}catch{}}
+for(const name of ['qunar','meituan']) {if(metadata.some(x=>x.name===name))continue;const d=JSON.parse(await readFile(root+`/refs/${name}-store.json`,'utf8'));const urls=[];const seen=new Set();for(const source of d.sources)for(const match of source.matchAll(/https[^ ,]+\/600x1300bb\.(?:webp|jpg|png)/g)){const u=match[0],key=u.slice(0,u.lastIndexOf('/'));if(!seen.has(key)){seen.add(key);urls.push(u)}}metadata.push({name,title:d.title.replace(' App - App Store',''),version:'商店当前展示',currentVersionReleaseDate:'',screenshotUrls:urls})}
+const html=`<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#e9edf1;color:#253040;padding:24px;font:16px/1.5 'Microsoft YaHei UI',sans-serif}h1{font-size:26px;margin:0 0 8px}p{margin:0 0 20px;color:#536170}section{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}h2{font-size:20px;margin:0 0 8px}.images{display:flex;gap:8px}img{width:230px;object-fit:contain;align-self:start}small{display:block;font-size:13px;margin-bottom:10px}</style><h1>官方 App Store 当前公开截图</h1><p>核对日期：2026-12-03（北京时间）。版本日期可核实，商店宣传图的拍摄版本不能保证与最新二进制逐项一致。</p><section>${metadata.map(a=>`<div><h2>${a.title}</h2><small>版本 ${a.version}｜${a.currentVersionReleaseDate?.slice(0,10)}</small><div class="images">${a.screenshotUrls.slice(0,2).map(src=>`<img src="${src.replace('320x480bb','600x1300bb')}"/>`).join('')}</div></div>`).join('')}</section>`
+await writeFile(root+'/refs/current-store.html',html)
+const b=await chromium.launch({channel:'msedge',headless:true})
+try{const p=await b.newPage({viewport:{width:1510,height:740}});await p.goto(pathToFileURL(root+'/refs/current-store.html').href,{waitUntil:'load',timeout:25000});await p.screenshot({path:root+'/refs/current-store.png',fullPage:true});console.log(await p.locator('img').evaluateAll(es=>es.map(e=>({loaded:e.complete&&e.naturalWidth>0,width:e.naturalWidth,height:e.naturalHeight}))));console.log(metadata.map(a=>({name:a.name,version:a.version,date:a.currentVersionReleaseDate}))) }finally{await b.close()}

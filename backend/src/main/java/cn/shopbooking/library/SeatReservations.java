@@ -39,7 +39,7 @@ public class SeatReservations {
         if (input.requestKey() == null || input.startsAt() == null) {
             throw ApiException.invalid("请选择座位和时段。");
         }
-        lifecycle.lock();
+        lifecycle.refreshLocked();
         var previous = db.sql("select id, shop_id, seat_id, starts_at from seat_reservation where reader_id = ? and request_key = ?")
                 .params(reader, input.requestKey()).query(Saved.class).optional();
         if (previous.isPresent()) {
@@ -50,9 +50,15 @@ public class SeatReservations {
             }
             return get(row.id());
         }
-        if (db.sql("select exists(select 1 from seat_reservation where reader_id = ? and status in ('RESERVED', 'ACTIVE'))")
-                .param(reader).query(Boolean.class).single()) {
-            throw ApiException.conflict("ACTIVE_RESERVATION_EXISTS", "你已有一笔有效预约，请先使用、取消或结束它。");
+        var active = db.sql("select id from seat_reservation where reader_id = ? and status in ('RESERVED', 'ACTIVE') and ends_at > ?")
+                .params(reader, lifecycle.now()).query(UUID.class).optional();
+        if (active.isPresent()) {
+            var row = get(active.get());
+            var zone = java.time.ZoneId.of("Asia/Shanghai");
+            var format = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+            String start = format.format(row.startsAt().atZoneSameInstant(zone));
+            String end = format.format(row.endsAt().atZoneSameInstant(zone));
+            throw ApiException.conflict("ACTIVE_RESERVATION_EXISTS", "你已有一笔有效预约（" + start + " 至 " + end + "，北京时间），请先使用、取消或结束它。");
         }
         var venue = libraries.venue(slug);
         var slot = libraries.requireSlot(venue, input.startsAt());
@@ -95,7 +101,7 @@ public class SeatReservations {
 
     @Transactional
     public Reservation readerAction(long reader, UUID id, String action) {
-        lifecycle.lock();
+        lifecycle.refreshLocked();
         db.sql("select id from seat_reservation where reader_id = ? and id = ?").params(reader, id)
                 .query(UUID.class).optional().orElseThrow(() -> ApiException.missing("预约不存在。"));
         Reservation row = get(id);
@@ -118,7 +124,7 @@ public class SeatReservations {
 
     @Transactional
     public Reservation ownerAction(long shopId, UUID id, String action) {
-        lifecycle.lock();
+        lifecycle.refreshLocked();
         db.sql("select reader_id from seat_reservation where shop_id = ? and id = ?")
                 .params(shopId, id).query(Long.class).optional().orElseThrow(() -> ApiException.missing("预约不存在。"));
         Reservation row = get(id);

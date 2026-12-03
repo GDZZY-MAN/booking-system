@@ -1,0 +1,53 @@
+from pathlib import Path
+import ast,base64,json,html
+root=Path('design-demos/mobile-subtraction')
+raw=json.loads((root/'public-listings.json').read_text(encoding='utf-8'))
+logo='data:image/svg+xml;base64,'+base64.b64encode(Path('frontend/public/brand/shiyi-symbol.svg').read_bytes()).decode()
+paths={}
+for node in ast.parse(Path('design-demos/mobile-directions/build-previews.py').read_text(encoding='utf-8-sig')).body:
+ if isinstance(node,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='paths' for t in node.targets):paths=ast.literal_eval(node.value)
+def icon(k):return f'<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="{paths[k]}"/></svg>'
+def esc(s):return html.escape(str(s or ''))
+def nav():return '<nav class="bottom" aria-label="主导航">'+''.join(f'<button class="{"active" if i==0 else ""}">{icon(k)}<span>{t}</span></button>' for i,(k,t) in enumerate([('home','首页'),('seat','找座位'),('shop','约服务'),('users','学习搭子'),('calendar','我的安排')]))+'</nav>'
+def listings(kind):
+ values=raw['spaces' if kind=='space' else 'services'][:3]
+ if not values:return '<p class="empty">暂时没有开放预约的'+('空间' if kind=='space' else '服务')+'。</p>'
+ out=''
+ for v in values:
+  if kind=='space':
+   subtitle=esc(v.get('address') or '地点由管理员补充');extra={'QUIET':'安静自习','SOFT':'可轻声交流','DISCUSSION':'可讨论','UNSPECIFIED':'安静程度待补充'}.get(v.get('quietLevel'),'');trailing=icon('chevron');glyph='seat'
+  else:
+   subtitle=esc(v.get('serviceType') or '校园服务')+' · '+esc(v.get('address') or '地点由服务商补充');extra=''
+   price=v.get('minPriceCents');trailing=f'<span class="price">¥{price/100:g}<small>起</small></span>' if price is not None else '<small>价格咨询</small>';glyph='shop'
+  out+=f'<button class="listing"><i>{icon(glyph)}</i><span class="listing-copy"><strong>{esc(v["name"])}</strong><small>{subtitle}</small>'+ (f'<small>{esc(extra)}</small>' if extra else '')+f'</span><span class="trailing">{trailing}</span></button>'
+ return out
+
+def heading(kind):return '<div class="section-heading"><h2>'+('找座位' if kind=='space' else '约服务')+'</h2><button>全部'+('空间' if kind=='space' else '服务')+icon('chevron')+'</button></div>'
+def quick():return '<nav class="quick" aria-label="快捷入口">'+''.join(f'<button>{icon(k)}<span>{t}</span></button>' for k,t in [('seat','找座位'),('shop','约服务'),('users','学习搭子'),('calendar','我的安排')])+'</nav>'
+def screen(n):
+ head=f'<header><a class="brand"><img src="{logo}" alt=""/>时宜</a><button class="message">消息</button><button class="account">zzy⌄</button></header>'
+ search=f'<form class="search">{icon("search")}<input placeholder="搜索空间或服务" aria-label="搜索空间或服务"/><button>搜索</button></form>'
+ if n==1:content='<section>'+heading('space')+listings('space')+'</section><section>'+heading('service')+listings('service')+'</section>'
+ elif n==2:content=f'<nav class="primary"><button>{icon("seat")}<span>找座位</span></button><button>{icon("shop")}<span>约服务</span></button></nav><div class="category-switch" role="group" aria-label="列表分类"><button aria-pressed="true" data-tab="space">空间</button><button aria-pressed="false" data-tab="service">服务</button></div><div data-pane="space">{listings("space")}</div><div data-pane="service" hidden>{listings("service")}</div>'
+ else:content=quick()+'<section>'+heading('space')+listings('space')+'</section><section>'+heading('service')+listings('service')+'</section>'
+ return f'<article class="screen direction-{n}">{head}<main><h1 class="sr-only">校园预约</h1>{search}{content}<p class="footnote">无需登录即可浏览，预约时需登录。</p></main>{nav()}<div class="toast" role="status"></div></article>'
+css='''*{box-sizing:border-box}body{margin:0;background:#eceef2;color:#242631;font-family:-apple-system,"Microsoft YaHei UI","PingFang SC",sans-serif}button,input{font:inherit}button{border:0;cursor:pointer;color:inherit;background:transparent}a{color:inherit;text-decoration:none}h1,h2,p{margin:0}svg{width:22px;height:22px;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;flex:none}[hidden]{display:none!important}.board{max-width:930px;margin:auto;padding:36px}.board>h1{font-size:28px;line-height:1.4;letter-spacing:-.03em}.board>p{font-size:14px;line-height:1.8;color:#606574;margin:10px 0 26px}.pair{display:flex;gap:30px;justify-content:center;align-items:start}.frame{width:390px;flex:none}.label{display:flex;justify-content:space-between;font-size:13px;color:#606574;margin-bottom:12px}.frame>img{width:390px;display:block;border:1px solid #dddfe7}.screen{position:relative;display:flex;flex-direction:column;width:390px;height:844px;background:white;overflow:hidden;border:1px solid #dddfe7}.screen header{display:flex;align-items:center;gap:12px;min-height:60px;padding:0 16px;border-bottom:1px solid #f0f0f3}.brand{display:flex;align-items:center;gap:7px;font-size:23px;font-weight:650;margin-right:auto}.brand img{width:29px;height:29px}.message,.account{min-height:44px;font-size:13px;color:#666779;padding:8px}.screen main{min-height:0;flex:1;overflow-y:auto;scrollbar-width:none;padding:0 16px}.search{display:flex;align-items:center;gap:8px;min-height:44px;margin:16px 0 18px;background:#f5f5f8;border-radius:10px;padding-left:12px}.search svg{width:18px;height:18px;color:#737483}.search input{border:0;min-width:0;width:0;flex:1;font-size:14px;background:transparent;outline:0;padding-block:12px;color:#242631}.search>button{min-height:44px;padding:10px 14px;font-size:14px;color:#5945b5}.screen main>section+section{margin-top:22px}.section-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;border-bottom:1px solid #ececf0;margin-bottom:0}.section-heading h2{font-size:18px;font-weight:650}.section-heading button{display:flex;align-items:center;min-height:44px;gap:3px;font-size:12px;color:#6d6d7a}.section-heading button svg{width:13px;height:13px}.listing{display:flex;align-items:center;gap:12px;min-height:102px;width:100%;text-align:left;padding:18px 0;border-bottom:1px solid #f0f0f3}.listing>i{width:40px;height:44px;display:grid;place-items:center;background:#f5f4f9;border-radius:8px;color:#5945b5;flex:none}.listing i svg{width:23px;height:23px}.listing-copy{display:grid;gap:5px;flex:1;min-width:0;overflow-wrap:anywhere}.listing strong{font-size:17px;line-height:1.45;font-weight:600}.listing small{font-size:13px;color:#6d6d7a;line-height:1.5}.trailing{display:flex;align-items:center;flex:none}.trailing>svg{width:15px;height:15px;color:#92929e}.price{font-size:18px;font-weight:650;color:#34303e;white-space:nowrap}.price small{font-size:12px;font-weight:400;margin-left:4px;color:#6d6d7a}.footnote{font-size:12px;color:#6d6d7a;line-height:1.7;margin-top:24px}.bottom{display:grid;grid-template-columns:repeat(5,1fr);padding:8px 6px 12px;min-height:68px;background:#fff;border-top:1px solid #e8e8ee;flex:none}.bottom button{display:grid;justify-items:center;align-content:center;min-height:48px;gap:5px;font-size:12px;color:#737382}.bottom button.active{color:#5945b5;font-weight:600}.bottom svg{width:21px;height:21px}.primary{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px}.primary button{display:flex;align-items:center;gap:10px;min-height:64px;padding:16px;border:1px solid #e5e2ed;border-radius:10px;text-align:left;font-size:18px;font-weight:600}.primary svg{color:#5945b5}.category-switch{display:flex;gap:24px;border-bottom:1px solid #ececf0}.category-switch button{min-height:44px;padding:9px 1px;font-size:15px;color:#72727f;border-bottom:2px solid transparent}.category-switch button[aria-pressed=true]{color:#5945b5;border-bottom-color:#6550ce;font-weight:600}.quick{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;border-bottom:1px solid #ececf0;padding:0 0 16px;margin-bottom:14px}.quick button{display:grid;justify-items:center;gap:9px;min-height:64px;font-size:13px}.quick svg{width:24px;height:24px;color:#5945b5}.notes{display:grid;grid-template-columns:1fr 1fr;gap:30px;margin-top:24px;color:#606574;font-size:14px;line-height:1.8}.notes strong{color:#292c37}.notes p{margin:4px 0 0}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.toast{display:none;position:absolute;left:24px;right:24px;bottom:88px;padding:12px;border-radius:10px;background:#242631eb;color:#fff;font-size:13px;text-align:center}.toast.show{display:block}button:focus-visible,input:focus-visible{outline:3px solid #6550ce;outline-offset:3px}@media(max-width:700px){.board{padding:24px 12px}.pair{flex-direction:column;align-items:center}.frame,.screen,.frame>img{max-width:100%}.notes{grid-template-columns:1fr}.board>h1{font-size:24px}}
+'''
+script='''<script>document.querySelectorAll('.screen').forEach(s=>{s.querySelectorAll('form').forEach(f=>f.addEventListener('submit',e=>e.preventDefault()));s.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.tab){s.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));s.querySelectorAll('[data-pane]').forEach(x=>x.hidden=x.dataset.pane!==b.dataset.tab);return}if(b.closest('.bottom')){b.parentElement.querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===b));return}const t=s.querySelector('.toast');t.textContent='布局预览：'+b.textContent.trim();t.classList.add('show');setTimeout(()=>t.classList.remove('show'),1200)})});</script>'''
+meta='<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>时宜首页减法预览</title><style>'+css+'</style></head><body>'
+current='data:image/png;base64,'+base64.b64encode((root/'current-home.png').read_bytes()).decode()
+titles=['直接展示可预约内容（推荐）','保留两个紧凑入口','保留一行快捷功能']
+for n,title in enumerate(titles,1):
+ board=f'<div class="board"><h1>首页减法：{title}</h1><p>相同的品牌与公开数据，重点比较内容层级。正式首页保持现状。</p><div class="pair"><div class="frame"><div class="label"><span>当前首页</span><span>390px 手机视口</span></div><img src="{current}" alt="当前首页截图"/></div><div class="frame"><div class="label"><span>减法建议 {n}</span><span>去掉宣传图与嵌套容器</span></div>{screen(n)}</div></div><div class="notes"><div><strong>删掉什么</strong><p>宣传横幅、重复口号、外层大卡片、大面积图标底座。</p></div><div><strong>保留什么</strong><p>搜索、空间与服务内容、真实价格、五项底部导航。场馆与店铺来自当前公开数据。</p></div></div></div>'
+ (root/f'dir-{n}.html').write_text(meta+board+script+'</body></html>',encoding='utf-8')
+(root/'design-notes.md').write_text('''# 首页减法预览
+用户要求：消息排版奇怪，功能子页面导航没有固定，并要求先看减法预览。
+消息页与导航属于已授权修复；首页本轮仅预览，不修改MobileHome组件。
+沿用已选时宜品牌，本轮是同一方向的减法迭代：三种排列对照，不启动全新品牌或新功能设计。
+推荐1：两个真实目录分区，直接展示空间和服务，去掉宣传横幅、重复入口和大卡片。
+对照2：保留两项紧凑快捷入口，目录用下划线分类切换。
+对照3：保留一行四项线性快捷入口，其余同推荐1。
+数据：public-listings.json，只读来源为本地公开接口；没有编造新场馆、价格、空座或评价。
+介绍页仍承担品牌与校园场景展示，因此首页无需重复展示图片。主角是实际预约对象。
+''',encoding='utf-8')
+print('Created three subtraction comparisons without modifying the production home.')

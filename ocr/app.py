@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 
 import cv2
 import numpy as np
-from PIL import Image, UnidentifiedImageError
+from PIL import Image
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 from engine import create_engine
@@ -49,7 +49,7 @@ def recognize(body: Input):
             if source.width * source.height > 16_000_000:
                 raise HTTPException(400, '请缩小图片至1600万像素以内')
             source = source.convert('RGB')
-        except (ValueError, OSError, UnidentifiedImageError, Image.DecompressionBombError):
+        except (ValueError, OSError, Image.DecompressionBombError):
             raise HTTPException(400, '图片格式无效')
         pixels = np.array(source)
         # Keep thin Chinese character strokes intact; do not blur screenshot text.

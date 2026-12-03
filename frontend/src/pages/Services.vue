@@ -1,18 +1,23 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { api, message, yuan } from '../api'
-import { serviceCategories, serviceTypeLabel, type ServiceListing } from '../campus'
+import { serviceTypeLabel, type ServiceListing } from '../campus'
 import SiteHeader from '../components/SiteHeader.vue'
 import { useMobile } from '../mobile'
 const mobile = useMobile()
+const route = useRoute()
 const listings = ref<ServiceListing[]>([])
 const category = ref('')
-const query = ref('')
+const query = ref(typeof route.query.q === 'string' ? route.query.q : '')
 const types=computed(()=>[...new Set(listings.value.map(serviceTypeLabel))].sort((a,b)=>a.localeCompare(b,'zh-CN')))
 const loading = ref(true)
 const error = ref('')
-const filtered = computed(() => listings.value.filter(item => (!category.value || serviceTypeLabel(item) === category.value)
-  && (item.name + item.description + item.address + serviceTypeLabel(item)).toLowerCase().includes(query.value.trim().toLowerCase())))
+const filtered = computed(() => {
+  const keyword = query.value.trim().toLowerCase()
+  return listings.value.filter(item => (!category.value || serviceTypeLabel(item) === category.value)
+    && (item.name + item.description + item.address + serviceTypeLabel(item)).toLowerCase().includes(keyword))
+})
 async function load() {
   loading.value = true; error.value = ''
   try { listings.value = await api<ServiceListing[]>('/public/campus/services') }

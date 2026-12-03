@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { api, message } from '../api'
 import type { Venue } from '../library'
 import SiteHeader from '../components/SiteHeader.vue'
@@ -7,14 +8,18 @@ import { spaceTypes, quietLevels } from '../campus'
 import { minutesLabel } from '../library'
 import { useMobile } from '../mobile'
 const mobile = useMobile()
+const route = useRoute()
 const venues = ref<Venue[]>([])
 const loading = ref(true)
 const error = ref('')
-const kind = ref(''), query = ref('')
+const kind = ref(''), query = ref(typeof route.query.q === 'string' ? route.query.q : '')
 const power = ref(false), windowSeat = ref(false)
-const filtered = computed(() => venues.value.filter(venue => (!kind.value || venue.spaceType === kind.value)
+const filtered = computed(() => {
+  const keyword = query.value.trim().toLowerCase()
+  return venues.value.filter(venue => (!kind.value || venue.spaceType === kind.value)
   && (!power.value || venue.powerCount > 0) && (!windowSeat.value || venue.windowCount > 0)
-  && (venue.name + venue.description + venue.address).toLowerCase().includes(query.value.trim().toLowerCase())))
+  && (venue.name + venue.description + venue.address).toLowerCase().includes(keyword))
+})
 async function load() {
   loading.value = true
   error.value = ''

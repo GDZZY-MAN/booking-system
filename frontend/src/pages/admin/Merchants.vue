@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { priceLabel, type Offering, type Employee } from '../../api'
+import { api, dayOf, timeRange, today, message, merchantStates, priceLabel, type MerchantState, type Order, type Offering, type Employee } from '../../api'
 import { minutesLabel } from '../../library'
 const route = useRoute()
 const setup = ref<{ services: Offering[]; employees: Employee[] }>()
 const setupError = ref('')
-import { api, dayOf, timeRange, today, message, merchantStates, type MerchantState, type Order } from '../../api'
 import { serviceCategories } from '../../campus'
 interface Merchant { id: number; slug: string; name: string; description: string; merchantState: MerchantState; published: boolean; reviewNote: string; ownerUsername: string; category: keyof typeof serviceCategories; address: string }
 const rows = ref<Merchant[]>([]), orders = ref<Order[]>([])
@@ -14,8 +13,11 @@ const selected = ref(0), state = ref(route.query.state === 'PENDING' ? 'PENDING'
 const loading = ref(false), busy = ref(false), error = ref(''), ordersError = ref(''), notice = ref('')
 const from = ref(today(-7)), through = ref(today(7))
 const current = computed(() => rows.value.find(row => row.id === selected.value))
-const filtered = computed(() => rows.value.filter(row => (state.value ? state.value === row.merchantState : row.merchantState !== 'DELETED')
-  && (row.name + row.ownerUsername + row.slug).toLowerCase().includes(search.value.trim().toLowerCase())))
+const filtered = computed(() => {
+  const keyword = search.value.trim().toLowerCase()
+  return rows.value.filter(row => (state.value ? state.value === row.merchantState : row.merchantState !== 'DELETED')
+  && (row.name + row.ownerUsername + row.slug).toLowerCase().includes(keyword))
+})
 let version = 0
 watch(state, () => { selected.value = 0; orders.value = []; setup.value = undefined; ++version })
 async function load() { loading.value = true; error.value = ''; try { rows.value = await api<Merchant[]>('/admin/merchants') } catch (issue) { error.value = message(issue) } finally { loading.value = false } }

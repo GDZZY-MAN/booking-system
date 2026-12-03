@@ -7,7 +7,7 @@ export function readerDestination(value: unknown): string {
   try {
     const url = new URL(value, location.origin)
     const allowed = /^\/(library|s)\/[a-z0-9-]+$/.test(url.pathname)
-      || ['/reader/study', '/reader/messages'].includes(url.pathname)
+      || ['/reader/study', '/reader/messages', '/reader/timetable'].includes(url.pathname)
       || /^\/reader\/groups\/[a-f0-9-]{36}$/.test(url.pathname)
       || /^\/reader\/recruitments\/[a-f0-9-]{36}$/.test(url.pathname)
       || /^\/queue\/[a-f0-9-]{36}$/.test(url.pathname)
@@ -19,7 +19,7 @@ export type MerchantState = 'DRAFT' | 'PENDING' | 'APPROVED' | 'REJECTED' | 'SUS
 export const merchantStates: Record<MerchantState, string> = { DRAFT: '待完善', PENDING: '待审核', APPROVED: '审核通过', REJECTED: '已驳回', SUSPENDED: '平台已下架', DELETED: '已删除（回收站）' }
 export interface Setup { hasActiveService: boolean; hasBookableEmployee: boolean }
 export interface Offering {
-  id: number; name: string; durationMinutes: number; active: boolean
+  id: number; name: string; durationMinutes: number; startIntervalMinutes?: number | null; active: boolean
   priceMode: 'FIXED' | 'FREE' | 'INQUIRE'; priceCents: number | null
 }
 export function yuan(cents: number) {

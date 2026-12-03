@@ -5,8 +5,8 @@ const data = ref<{ shop: Shop; setup: Setup; today: Order[] }>()
 const error = ref('')
 const active = computed(() => data.value?.today.filter(row => row.status === 'CONFIRMED') ?? [])
 const next = computed(() => active.value.find(row => Date.parse(row.endsAt) > Date.now()))
-const inService = computed(() => data.value?.today.filter(row => row.status === 'CONFIRMED' && row.serviceState === 'IN_SERVICE') ?? [])
-const completed = computed(() => data.value?.today.filter(row => row.status === 'CONFIRMED' && row.serviceState === 'COMPLETED') ?? [])
+const inService = computed(() => active.value.filter(row => row.serviceState === 'IN_SERVICE'))
+const completed = computed(() => active.value.filter(row => row.serviceState === 'COMPLETED'))
 const cancelled = computed(() => data.value?.today.filter(row => row.status === 'CANCELLED') ?? [])
 async function load() {
   error.value = ''

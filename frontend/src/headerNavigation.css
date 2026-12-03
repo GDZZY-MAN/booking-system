@@ -1,0 +1,33 @@
+/* Keep the immersive home at the top; pin the navigation as the page scrolls. */
+@media (min-width: 761px) {
+  .reader-area .site-header.site-header--reader { position: sticky; top: 0; z-index: 20; border-bottom-color: transparent; }
+  .reader-area .site-header--reader::after {
+    content: '';
+    position: absolute;
+    inset: 100% 0 auto;
+    height: 14px;
+    background: linear-gradient(to bottom, var(--white, #fff), transparent);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 180ms ease;
+  }
+  html[data-theme] .reader-area .site-header.site-header--scrolled {
+    --hero-ink: var(--ink);
+    --hero-muted: var(--muted);
+    --hero-line: var(--line2);
+    --hero-accent: var(--accent);
+    --nav-brand-filter: none;
+    background: color-mix(in srgb, var(--white) 94%, transparent);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+  }
+  html[data-theme='night-purple'] .reader-area .site-header.site-header--scrolled { --nav-brand-filter: brightness(0) invert(1); }
+  html[data-theme] .reader-area .site-header.site-header--scrolled .brand-mark { filter: var(--nav-brand-filter); }
+  html[data-theme] .reader-area .home-immersive > .site-header.site-header--scrolled { position: fixed; inset: 0 0 auto; }
+  .reader-area .site-header--scrolled::after { opacity: 1; }
+  html.has-reader-sticky-header { scroll-padding-top: calc(var(--reader-header-height, 76px) + 20px); }
+  html.has-reader-sticky-header .skip-link:focus { position: fixed; z-index: 21; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reader-area .site-header--reader::after { transition: none; }
+}

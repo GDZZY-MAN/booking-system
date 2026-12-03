@@ -79,6 +79,7 @@ public class ReaderSocial {
                     prior.id as chat_id, prior.status as chat_status
                 from library_seat s left join seat_reservation r on r.seat_id = s.id and r.reader_id <> :reader
                     and r.status in ('RESERVED', 'ACTIVE') and r.ends_at > :now
+                    and r.starts_at < :source_end and r.ends_at > :source_start
                     and exists(select 1 from reader_account a where a.id = r.reader_id and a.enabled)
                     and not exists(select 1 from reader_block b
                         where (b.blocker_id = :reader and b.blocked_id = r.reader_id)
@@ -92,7 +93,7 @@ public class ReaderSocial {
                 ) prior on true
                 where s.shop_id = :shop order by r.starts_at nulls last, s.area, s.label
                 """).param("reader", reader).param("now", lifecycle.now()).param("source_start", source.startsAt())
-                .param("source_id", source.id()).param("shop", venue.shopId())
+                .param("source_end", source.endsAt()).param("source_id", source.id()).param("shop", venue.shopId())
                 .query(PresentSeat.class).list();
     }
 
@@ -106,7 +107,7 @@ public class ReaderSocial {
 
     private Occupant recipient(long reader, String slug, Target input) {
         long shop = libraries.venue(slug).shopId();
-        occupant(reader, shop);
+        var source = occupant(reader, shop);
         if (input.reservationId() == null) {
             throw ApiException.conflict("READER_CHANGED", "请选择读者并重新提交。");
         }
@@ -118,6 +119,9 @@ public class ReaderSocial {
                 .orElseThrow(() -> ApiException.conflict("READER_CHANGED", "对方预约已变化，请刷新后重新选择。"));
         if (reader == target.readerId() || blocked(reader, target.readerId())) {
             throw ApiException.conflict("CONTACT_UNAVAILABLE", "暂时无法向该使用者发送消息。");
+        }
+        if (!source.startsAt().isBefore(target.endsAt()) || !target.startsAt().isBefore(source.endsAt())) {
+            throw ApiException.conflict("RESERVATION_NOT_OVERLAPPING", "双方预约时间没有交集，请刷新后重新选择。");
         }
         return target;
     }

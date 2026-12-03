@@ -36,7 +36,6 @@ public class Bookings {
             """;
     private static final ZoneId SHOP_ZONE = ZoneId.of("Asia/Shanghai");
     private static final int BOOKING_DAYS = 30;
-    private static final int STEP_MINUTES = 15;
 
     private final JdbcClient db;
     private final ShopService shops;
@@ -59,15 +58,14 @@ public class Bookings {
         requireEligible(shop.id(), serviceId, employeeId);
         OffsetDateTime now = now();
         validateDay(day, now.toLocalDate());
-        var reserved = db.sql("""
+        var occupied = new ArrayList<>(db.sql("""
                 select starts_at, ends_at from booking
                 where employee_id = ? and status = 'CONFIRMED' and service_state not in ('COMPLETED','NO_SHOW') and starts_at < ? and ends_at > ?
-                """).params(employeeId, atMinute(day, 1440), atMinute(day, 0)).query(Slot.class).list();
-        reserved=new ArrayList<>(reserved);reserved.addAll(flow.executionBlocks(shop.id(),employeeId,day));
-        final var occupied=reserved;
+                """).params(employeeId, atMinute(day, 1440), atMinute(day, 0)).query(Slot.class).list());
+        occupied.addAll(flow.executionBlocks(shop.id(),employeeId,day));
         List<Slot> result = new ArrayList<>();
         for (var shift : schedules.shiftsFor(employeeId, day)) {
-            for (int minute = shift.startMinute(); minute + service.durationMinutes() <= shift.endMinute(); minute += STEP_MINUTES) {
+            for (int minute = shift.startMinute(); minute + service.durationMinutes() <= shift.endMinute(); minute += service.startStepMinutes()) {
                 var start = atMinute(day, minute);
                 var end = start.plusMinutes(service.durationMinutes());
                 if (start.isAfter(now) && occupied.stream().noneMatch(slot ->
@@ -119,7 +117,7 @@ public class Bookings {
         int minute = start.getHour() * 60 + start.getMinute();
         if (!start.isAfter(now) || start.getSecond() != 0 || start.getNano() != 0
                 || schedules.shiftsFor(employee.id(), day).stream().noneMatch(
-                        shift -> minute >= shift.startMinute() && (minute - shift.startMinute()) % STEP_MINUTES == 0
+                        shift -> minute >= shift.startMinute() && (minute - shift.startMinute()) % service.startStepMinutes() == 0
                                 && minute + service.durationMinutes() <= shift.endMinute())) {
             throw ApiException.conflict("SLOT_UNAVAILABLE", "这个时段已不可预约，请重新选择。");
         }

@@ -1,5 +1,12 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { session } from '../session'
+import { workspaceFor } from '../api'
+const business = computed(() => session.value && session.value.role !== 'READER')
+const destination = computed(() => business.value ? workspaceFor(session.value!.role) : '/')
+</script>
 <template>
-  <RouterLink class="brand" to="/" aria-label="时宜首页">
+  <RouterLink class="brand" :to="destination" :aria-label="business ? '返回工作台' : '时宜首页'">
     <img class="brand-mark" src="/brand/shiyi-symbol.svg" alt="" width="36" height="36" />
     <span class="brand-name">时宜</span>
     <small class="brand-subtitle">校园空间与服务预约</small>

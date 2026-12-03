@@ -10,11 +10,27 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ShopService {
     public record Shop(long id, String slug, String name, String description, boolean published, String resourceKind, String merchantState, String reviewNote, boolean setupComplete) {}
-    public record Offering(long id, String name, int durationMinutes, boolean active, String priceMode, Integer priceCents) {}
+    public record Offering(long id, String name, int durationMinutes, boolean active, String priceMode, Integer priceCents, Integer startIntervalMinutes) {
+        public int startStepMinutes() { return startIntervalMinutes == null ? durationMinutes : startIntervalMinutes; }
+    }
     public record Details(String name, String description, String slug) { public Details(String name, String description) { this(name, description, null); } }
-    public record OfferingInput(String name, int durationMinutes, Boolean active, String priceMode, Integer priceCents) {
+    public record OfferingInput(String name, int durationMinutes, Boolean active, String priceMode, Integer priceCents,
+                                @tools.jackson.databind.annotation.JsonDeserialize(using = StartIntervalDeserializer.class) Integer startIntervalMinutes) {
         public OfferingInput(String name, int durationMinutes, Boolean active) {
-            this(name, durationMinutes, active, "INQUIRE", null);
+            this(name, durationMinutes, active, "INQUIRE", null, null);
+        }
+        public OfferingInput(String name, int durationMinutes, Boolean active, String priceMode, Integer priceCents) {
+            this(name, durationMinutes, active, priceMode, priceCents, null);
+        }
+    }
+
+    // Reject fractional or textual values instead of silently truncating a configured interval.
+    public static class StartIntervalDeserializer extends tools.jackson.databind.ValueDeserializer<Integer> {
+        @Override public Integer deserialize(tools.jackson.core.JsonParser parser, tools.jackson.databind.DeserializationContext context) {
+            if (!parser.hasToken(tools.jackson.core.JsonToken.VALUE_NUMBER_INT)) {
+                return context.reportInputMismatch(Integer.class, "开始间隔须为整数。");
+            }
+            return parser.getIntValue();
         }
     }
 
@@ -105,6 +121,10 @@ public class ShopService {
         if (duration < 1 || duration > 480 || input.active() == null) {
             throw ApiException.invalid("服务时长须为 1 至 480 分钟。");
         }
+        Integer interval = input.startIntervalMinutes();
+        if (interval != null && (interval < 1 || interval > 480)) {
+            throw ApiException.invalid("开始间隔须为 1 至 480 分钟的整数。");
+        }
         lockConfiguration(shopId);
         String mode = input.priceMode() == null ? "INQUIRE" : input.priceMode();
         Integer cents = input.priceCents();
@@ -114,14 +134,14 @@ public class ShopService {
         }
         if (id == null) {
             return db.sql("""
-                    insert into service(shop_id, name, duration_minutes, active, price_mode, price_cents)
-                    values (?, ?, ?, ?, ?, ?) returning *
-                    """).params(java.util.Arrays.asList(shopId, name, duration, input.active(), mode, cents)).query(Offering.class).single();
+                    insert into service(shop_id, name, duration_minutes, active, price_mode, price_cents, start_interval_minutes)
+                    values (?, ?, ?, ?, ?, ?, ?) returning *
+                    """).params(java.util.Arrays.asList(shopId, name, duration, input.active(), mode, cents, interval)).query(Offering.class).single();
         }
         return db.sql("""
-                update service set name = ?, duration_minutes = ?, active = ?, price_mode = ?, price_cents = ?
+                update service set name = ?, duration_minutes = ?, active = ?, price_mode = ?, price_cents = ?, start_interval_minutes = ?
                 where shop_id = ? and id = ? returning *
-                """).params(java.util.Arrays.asList(name, duration, input.active(), mode, cents, shopId, id)).query(Offering.class).optional()
+                """).params(java.util.Arrays.asList(name, duration, input.active(), mode, cents, interval, shopId, id)).query(Offering.class).optional()
                 .orElseThrow(() -> ApiException.missing("服务不存在。"));
     }
 }

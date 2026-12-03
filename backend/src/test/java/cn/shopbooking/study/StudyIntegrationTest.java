@@ -150,7 +150,7 @@ class StudyIntegrationTest {
     @Test void decliningPreservesOthersAndChangingDurationClearsEveryConfirmation() {
         long a=reader("讨论"),b=reader("讨论");var g=propose(a,group(a,b));groups.confirmTime(a,g.id(),g.activity().version());
         var reset=groups.declineTime(b,g.id(),g.activity().version());assertEquals("PROPOSED",reset.activity().state());assertNotNull(reset.activity().startsAt());
-        assertTrue(reset.members().stream().filter(StudyGroups.Member::mine).findFirst().orElseThrow().timeConfirmed());
+        assertTrue(reset.members().stream().filter(m->m.publicId().equals(study.publicId(a))).findFirst().orElseThrow().timeConfirmed());
         assertEquals("CONFIRMED",groups.confirmTime(b,g.id(),reset.activity().version()).activity().state());
         var changed=groups.settings(a,g.id(),new StudyGroups.ActivitySettings(reset.activity().version(),"小组讨论",90,study.week()));assertEquals(90,changed.activity().durationMinutes());
         assertTrue(changed.members().stream().noneMatch(StudyGroups.Member::timeConfirmed));

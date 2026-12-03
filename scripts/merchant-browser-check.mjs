@@ -77,7 +77,7 @@ try{
  const anonPage=await page(anon);await anonPage.goto(progressLink);await anonPage.getByText('等待中',{exact:true}).waitFor();assert(!(await anonPage.locator('body').innerText()).includes('private-contact-not-public'))
  assert(await anonPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'anonymous progress overflow')
  await anonPage.screenshot({path:'.local/merchant-anonymous-mobile.png',fullPage:true})
- const ticketId=new URL(progressLink).pathname.split('/').pop(),token=new URL(progressLink).hash.slice(1)
+ const ticketId=new URL(progressLink).pathname.split('/').pop()
  const invalid=await anon.request.get(origin+'/api/v1/public/queue-tickets/'+ticketId+'?token=wrong');assert.equal(invalid.status(),404)
  await call(owner,'/owner/queue/'+ticketId+'/cancel','POST')
  await ownerPage.getByLabel('排队模式',{exact:true}).selectOption('SHOP');await ownerPage.getByRole('button',{name:'保存排队设置',exact:true}).click();await ownerPage.getByText('排队设置已保存。',{exact:true}).waitFor()

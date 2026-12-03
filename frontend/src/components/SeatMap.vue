@@ -49,7 +49,7 @@ const selectedSeat = computed(() => props.seats.find(seat => seat.id === props.s
     <div class="map-diagram">
     <p class="map-note">座位位置由场馆设置；通道、入口及窗边装饰仅为示意。</p>
     <div class="map-legend"><span><i class="map-key available"></i>{{ purpose === 'contact' ? '可联系预约读者' : '可预约' }}</span><span><i class="map-key selected"></i>已选择</span><span><i class="map-key occupied"></i>{{ purpose === 'contact' ? '暂不可联系' : '已预约' }}</span></div>
-    <p class="map-mobile-hint">左右滑动查看整层座位，点击可预约座位进行选择。</p>
+    <p class="map-mobile-hint">{{ purpose === 'contact' ? '左右滑动查看整层座位，点击可联系的座位选择读者。' : '左右滑动查看整层座位，点击可预约座位进行选择。' }}</p>
     <div class="map-scroll" tabindex="0" aria-label="座位图，可上下左右滚动">
       <div class="map-building" :style="{ '--map-width': Math.max(540, columns * 92 * zoom + 100) + 'px', '--map-mobile-width': columns * 60 * zoom + (columns - 1) * 8 + 24 + 'px', '--map-desktop-row-height': 82 * zoom + 'px', '--map-mobile-row-height': 60 * zoom + 'px' }">
         <div class="map-window">阅 读 空 间 · 示 意 平 面</div>

@@ -1,0 +1,159 @@
+/* Final reader geometry overrides: palettes supply colors, mobile supplies density. */
+@media (max-width: 760px) {
+  html[data-theme] .reader-area { font-size: 14px; }
+  html[data-theme] .reader-area :is(.content-width, .lumen-shell, .site-header-inner) { width: calc(100% - 32px); }
+  html[data-theme] .reader-area .page-space { margin-block: 16px; }
+  html[data-theme] .reader-area .panel { min-width: 0; padding: 16px; border-radius: 16px; }
+  html[data-theme] .reader-area h1 { font-size: 28px; overflow-wrap: anywhere; }
+  html[data-theme] .reader-area .panel h2 { font-size: 20px; }
+  html[data-theme] .reader-area :is(.button, .text-button) { min-height: 44px; padding: 10px 14px; font-size: 14px; letter-spacing: 0; }
+  html[data-theme] .reader-area .form-stack { gap: 12px; }
+  html[data-theme] .reader-area .compact-details { padding-block: 4px; }
+  html[data-theme] .reader-area .compact-details > summary { min-height: 44px; display: list-item; padding-block: 12px; font-size: 13px; }
+  html[data-theme] .reader-area .compact-details[open] > summary { margin-bottom: 0; }
+  html[data-theme] .reader-area .compact-details p { margin-block: 8px; line-height: 1.6; overflow-wrap: anywhere; }
+  html[data-theme] .reader-area .site-header .clean-header { min-height: 60px; padding-block: 6px; }
+  html[data-theme] .reader-area .header-account .action-menu > summary { min-height: 44px; padding: 10px; }
+
+  html[data-theme] .reader-area :is(.reserve-layout, .library-layout, .venue-grid, .social-layout) { gap: 12px; }
+  html[data-theme] .reader-area .campus-page-heading { margin-block: 8px 16px; }
+  html[data-theme] .reader-area .campus-page-heading h1 { font-size: 28px; }
+  html[data-theme] .reader-area .discovery-card { padding: 16px; }
+  html[data-theme] .reader-area .discovery-card > .venue-cover { height: 120px; margin-bottom: 12px; }
+  html[data-theme] .reader-area .discovery-card h2 { font-size: 20px; margin-bottom: 8px; }
+  html[data-theme] .reader-area .discovery-card > p { font-size: 13px; margin-bottom: 10px; }
+  html[data-theme] .reader-area .agenda-next { padding: 16px; margin-block: 12px; border-radius: 16px; }
+  html[data-theme] .reader-area .agenda-next h2 { font-size: 20px; }
+  html[data-theme] .reader-area .agenda-item { padding: 16px; gap: 10px; border-radius: 16px; }
+  html[data-theme] .reader-area .auth-panel { margin-top: 20px; padding: 20px 16px; }
+
+  html[data-theme] .reader-area .service-booking-page { margin-block: 12px; }
+  html[data-theme] .reader-area .service-name { margin-bottom: 8px; gap: 10px; }
+  html[data-theme] .reader-area .service-name h1 { font-size: 22px; line-height: 1.35; margin-block: 0 4px; }
+  html[data-theme] .reader-area .service-name .section-label { margin-bottom: 6px; }
+  html[data-theme] .reader-area .service-address { margin-block: 8px; font-size: 14px; overflow-wrap: anywhere; }
+  html[data-theme] .reader-area .service-introduction > small { display: block; font-size: 12px; margin-bottom: 8px; }
+  html[data-theme] .reader-area .booking-steps > div { margin-bottom: 8px; }
+  html[data-theme] .reader-area .booking-about { margin-block: 8px; }
+  html[data-theme] .reader-area .reserve-panel > .actions { margin-block: 8px 12px; gap: 8px; }
+  html[data-theme] .reader-area .service-options { gap: 8px; padding: 0; margin: 0; min-width: 0; border: 0; }
+  html[data-theme] .reader-area .service-option { min-height: 64px; padding: 12px; gap: 12px; border: 1px solid var(--line); border-radius: 12px; }
+  html[data-theme] .reader-area .service-option > input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+  html[data-theme] .reader-area .service-option > span { gap: 4px; overflow-wrap: anywhere; }
+  html[data-theme] .reader-area .service-option strong { font-size: 15px; }
+  html[data-theme] .reader-area .service-option small { font-size: 12px; }
+  html[data-theme] .reader-area .service-option:has(input:checked) { border-color: var(--accent); background: var(--soft); box-shadow: none; }
+  html[data-theme] .reader-area .service-option:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  html[data-theme] .reader-area .mobile-booking-bar { padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px)); }
+  html[data-theme] .reader-area .mobile-booking-bar .button { min-height: 44px; padding: 10px 16px; }
+  html[data-theme] .reader-area .mobile-booking-summary strong { font-size: 14px; }
+  html[data-theme] .reader-area .mobile-booking-summary small { font-size: 12px; }
+  /* Reviews and credits follow the main element, so reserve space after them too. */
+  html[data-theme] .reader-area:has(.mobile-booking-bar) { padding-bottom: calc(100px + env(safe-area-inset-bottom, 0px)); }
+  html[data-theme] .reader-area .booking-page:has(.mobile-booking-bar) { padding-bottom: 0; }
+  html[data-theme] .reader-area .mobile-bottom-nav { padding-block: 6px calc(6px + env(safe-area-inset-bottom, 0px)); }
+  html[data-theme] .reader-area.has-mobile-tabs { --mobile-bottom-space: calc(72px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (max-width: 760px) {
+  /* Icon-only back control keeps its accessible text without taking title space. */
+  html[data-theme] .reader-area .mobile-page-title .back-button { width: 38px; min-width: 38px; padding: 0; font-size: 0; }
+  html[data-theme] .reader-area .mobile-page-title .back-button span { font-size: 30px; }
+}
+
+/* Mobile information architecture shared by the introduction and task pages. */
+@media (max-width: 760px) {
+  html[data-theme] .reader-area .home-immersive {
+    --hero-ink: var(--ink); --hero-muted: var(--muted); --hero-line: var(--line);
+    background: var(--paper); color: var(--ink);
+  }
+  html[data-theme] .reader-area .home-immersive > .site-header { background: var(--paper); color: var(--ink); }
+  html[data-theme] .reader-area .home-immersive .brand-mark { filter: none; }
+  html[data-theme='night-purple'] .reader-area .home-immersive .brand-mark { filter: brightness(0) invert(1); }
+  html[data-theme] .reader-area .mobile-bottom-nav { padding-top: 8px; background: var(--white); }
+  html[data-theme] .reader-area .mobile-bottom-nav a { min-height: 48px; gap: 4px; font-size: 11px; }
+  html[data-theme] .reader-area.has-mobile-tabs { --mobile-bottom-space: calc(76px + env(safe-area-inset-bottom, 0px)); }
+
+  html[data-theme] .reader-area .mobile-welcome { display: flex !important; flex-direction: column; min-height: 100svh; background: var(--paper); color: var(--ink); }
+  .mobile-welcome-header { min-height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-inline: 16px; }
+  .mobile-welcome-skip { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 8px; font-size: 14px; color: var(--muted); text-decoration: none; }
+  .mobile-welcome > main { display: flex; flex-direction: column; flex: 1; }
+  html[data-theme] .reader-area .mobile-intro--welcome .mobile-intro-copy h1 { font-size: 32px; line-height: 1.35; }
+  html[data-theme] .reader-area .mobile-intro--welcome .mobile-intro-copy p { font-size: 15px; line-height: 1.8; }
+  .mobile-welcome-features { display: grid; gap: 12px; margin: 24px 16px; padding: 0; list-style: none; }
+  .mobile-welcome-features li { display: flex; align-items: center; gap: 10px; font-size: 14px; line-height: 1.6; }
+  .mobile-welcome-features svg { width: 19px; height: 19px; color: var(--action-soft-fg); }
+  .mobile-welcome-entry { margin: auto 16px 0; padding-top: 12px; }
+  .mobile-welcome-entry > .button { width: 100%; min-height: 48px; border-radius: 12px; }
+  .mobile-welcome-entry > p { margin: 12px 0 0; text-align: center; color: var(--muted); font-size: 12px; line-height: 1.6; }
+  .mobile-welcome-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: auto 16px 0; padding-block: 24px max(16px, env(safe-area-inset-bottom, 0px)); font-size: 12px; color: var(--muted); }
+  html[data-theme] .reader-area .directory-page > .campus-page-heading { margin: 0 0 16px; }
+  .reader-area .directory-page > .campus-page-heading > :is(h1, .campus-eyebrow) { display: none; }
+  html[data-theme] .reader-area .directory-page > .campus-page-heading > p { font-size: 13px; line-height: 1.6; }
+  html[data-theme] .reader-area .discovery-filters { margin-bottom: 16px; }
+  html[data-theme] .reader-area .discovery-card > .button { margin-top: 12px; }
+}
+
+/* Keep independent mobile actions separated, including when they wrap. */
+@media (max-width: 760px) {
+  html[data-theme] .reader-area :is(.receipt, .social-notice) > .actions { gap: 10px; }
+  html[data-theme] .reader-area .social-notice > small { display: block; }
+  html[data-theme] .reader-area .agenda-periods { gap: 8px; }
+  html[data-theme] .reader-area .agenda-periods .button { min-width: 0; padding-inline: 8px; }
+  html[data-theme] .reader-area .section-tabs { gap: 8px; }
+  html[data-theme] .reader-area .notebook-date-strip { gap: 6px; }
+}
+
+/* Service booking shares the compact home entry geometry, keeping store palettes. */
+@media (max-width: 760px) {
+  html[data-theme] .reader-area .service-booking-page > .booking-steps { padding-inline: 2px; }
+  html[data-theme] .reader-area .service-booking-page > .booking-steps > div { margin: 0; }
+  html[data-theme] .reader-area .service-booking-page > .booking-steps button { min-height: 44px; }
+  html[data-theme] .reader-area .mobile-service-heading { display: flex !important; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 14px; }
+  html[data-theme] .reader-area .mobile-service-heading h2 { font-size: 18px; margin: 0; }
+  html[data-theme] .reader-area .mobile-service-heading p { font-size: 12px; line-height: 1.5; color: var(--muted); margin: 0; }
+  html[data-theme] .reader-area .service-option { min-height: 76px; padding: 14px 12px; }
+  html[data-theme] .reader-area .service-option-copy { flex: 1; min-width: 0; }
+  html[data-theme] .reader-area .service-option > .service-option-price { font-size: 19px; line-height: 1.4; color: var(--accent); max-width: 45%; overflow-wrap: anywhere; }
+  html[data-theme] .reader-area .service-booking-page .booking-about { margin: 14px 0 0; }
+  html[data-theme] .reader-area .mobile-welcome-entry > a.button-dark { background: var(--action-bg); color: var(--action-fg); min-height: 48px; }
+}
+
+/* Reader subpages retain navigation; action bars sit above its measured height. */
+@media (max-width: 760px) {
+  html[data-theme] .reader-area.has-mobile-tabs { --mobile-bottom-space: var(--mobile-tabs-height, calc(72px + env(safe-area-inset-bottom, 0px))); }
+  html[data-theme] .reader-area.keyboard-open { --mobile-bottom-space: 0px; }
+  html[data-theme] .reader-area .mobile-bottom-nav { position: fixed; inset: auto 0 0; z-index: 25; }
+  html[data-theme] .reader-area .mobile-booking-bar { bottom: calc(var(--mobile-bottom-space, 0px) + var(--keyboard-offset, 0px)); }
+  html[data-theme] .reader-area:has(.mobile-booking-bar) { padding-bottom: calc(var(--mobile-bottom-space, 0px) + var(--mobile-booking-height, 100px)); }
+  html[data-theme] .reader-area.keyboard-open .mobile-booking-bar { padding-bottom: 10px; }
+
+  html[data-theme] .reader-area .messages-page .message-notifications { padding: 0 14px; margin-bottom: 12px; }
+  html[data-theme] .reader-area .messages-page .message-notifications > summary { padding-block: 13px; }
+  html[data-theme] .reader-area .messages-page.in-chat {
+    display: flex; flex-direction: column; min-height: 0;
+    height: calc(100dvh - var(--mobile-header-height, 60px) - var(--mobile-bottom-space, 0px) - var(--keyboard-offset, 0px));
+    margin-block: 0; padding-bottom: 0;
+  }
+  html[data-theme] .reader-area .messages-page.in-chat > .message-notifications { display: none; }
+  html[data-theme] .reader-area .messages-page.in-chat .message-layout { flex: 1; display: flex; flex-direction: column; align-items: stretch; min-height: 0; }
+  html[data-theme] .reader-area .messages-page.in-chat .conversation-list { display: none; }
+  html[data-theme] .reader-area .messages-page.in-chat .social-conversation { position: relative; display: flex; flex: 1; flex-direction: column; min-height: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+  html[data-theme] .reader-area .messages-page.in-chat .conversation-heading { display: none; }
+  html[data-theme] .reader-area .messages-page.in-chat .conversation-context { flex: none; min-height: 48px; margin: 0; padding: 8px 52px 8px 0; border-bottom: 1px solid var(--line); }
+  html[data-theme] .reader-area .messages-page.in-chat .conversation-context p { margin: 0; font-size: 13px; line-height: 1.5; }
+  html[data-theme] .reader-area .conversation-mobile-status { display: inline !important; margin-left: 10px; color: var(--muted); font-size: 12px; }
+  html[data-theme] .reader-area .messages-page.in-chat .chat-history { flex: 1; min-height: 0; max-height: none; overflow-y: auto; overscroll-behavior: contain; gap: 10px; padding: 16px 0; }
+  html[data-theme] .reader-area .messages-page.in-chat .chat-bubble { max-width: 82%; padding: 10px 12px; border-radius: 12px; background: var(--white); flex: none; }
+  html[data-theme] .reader-area .messages-page.in-chat .chat-bubble:first-of-type { margin-top: auto; }
+  html[data-theme] .reader-area .messages-page.in-chat .chat-bubble.mine { background: var(--soft); }
+  html[data-theme] .reader-area .messages-page.in-chat .chat-bubble small { font-size: 12px; line-height: 1.5; }
+  html[data-theme] .reader-area .messages-page.in-chat .chat-bubble p { font-size: 16px; line-height: 1.5; margin-top: 5px; }
+  html[data-theme] .reader-area .messages-page.in-chat .chat-compose { position: static; flex: none; padding: 10px 0 12px; margin: 0; background: var(--paper); border-top: 1px solid var(--line); align-items: center; gap: 10px; }
+  html[data-theme] .reader-area .messages-page.in-chat .chat-compose input { font-size: 16px; min-height: 44px; border-radius: 12px; }
+  html[data-theme] .reader-area .messages-page.in-chat .chat-compose .button { min-height: 44px; padding: 10px 16px; }
+  html[data-theme] .reader-area .messages-page.in-chat .conversation-options { position: absolute; top: 2px; right: 0; z-index: 10; }
+  html[data-theme] .reader-area .messages-page.in-chat .conversation-options > summary { list-style: none; display: grid !important; place-items: center; min-height: 44px; min-width: 44px; font-size: 16px; color: var(--muted); cursor: pointer; }
+  .conversation-options > summary::-webkit-details-marker { display: none; }
+  html[data-theme] .reader-area .messages-page.in-chat .conversation-actions { display: grid; gap: 4px; position: absolute; top: 44px; right: 0; min-width: 190px; margin: 0; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--white); box-shadow: var(--shadow-overlay); }
+  html[data-theme] .reader-area .messages-page.in-chat .conversation-actions > :is(a, button) { width: 100%; display: flex !important; align-items: center; justify-content: flex-start; min-height: 44px; padding: 10px 12px; background: transparent; color: var(--ink); font-size: 14px; text-align: left; }
+}

@@ -2,6 +2,7 @@ package cn.shopbooking.library;
 
 import cn.shopbooking.account.Accounts;
 import cn.shopbooking.account.Readers;
+import cn.shopbooking.shop.PlatformOperations;
 import cn.shopbooking.web.ApiException;
 import java.sql.DriverManager;
 import java.time.Clock;
@@ -589,9 +590,11 @@ class SeatReservationsTest {
         var ownSeat = libraries.saveSeat(owner.shopId(), null, new Libraries.SeatInput("F1", "阅读区", false, true, true));
         var sharedSeat = libraries.saveSeat(owner.shopId(), null, new Libraries.SeatInput("F2", "阅读区", false, true, true));
         libraries.save(owner.shopId(), new Libraries.Settings(true, 480, 1200, 60));
+        libraries.save(owner.shopId(), new Libraries.Settings(true, 540, 1200, 180));
         reservations.create(a, "future-social", request(ownSeat.id(), "2032-06-02T09:00:00+08:00"));
+        libraries.save(owner.shopId(), new Libraries.Settings(true, 480, 1200, 60));
         var bookingB = reservations.create(b, "future-social", request(sharedSeat.id(), "2032-06-02T09:00:00+08:00"));
-        var bookingC = reservations.create(c, "future-social", request(sharedSeat.id(), "2032-06-03T09:00:00+08:00"));
+        var bookingC = reservations.create(c, "future-social", request(sharedSeat.id(), "2032-06-02T10:00:00+08:00"));
         assertEquals("RESERVATION_REQUIRED", assertThrows(ApiException.class, () -> social.present(outsider, "future-social")).code());
         var targets = social.present(a, "future-social").stream().filter(seat -> seat.id() == sharedSeat.id()).toList();
         assertEquals(2, targets.size());
@@ -640,6 +643,26 @@ class SeatReservationsTest {
         assertEquals(1, social.messages(a, chatC.id()).size());
     }
 
+
+    @Test
+    void expiredReservationDoesNotBlockNextBookingWhenSchedulerHasNotRun() {
+        clock.at("2040-06-01T00:00:00Z");
+        var venue=platform.createVenue(new PlatformOperations.NewVenue("到期兜底测试","expiry-"+UUID.randomUUID()));
+        var seat=libraries.saveSeat(venue.id(),null,new Libraries.SeatInput("A1","一区",false,true,true));
+        libraries.save(venue.id(),new Libraries.Settings(true,480,1320,60));
+        long reader=readers.register(new Accounts.Credentials("expiry-"+UUID.randomUUID(),"test-pass42")).readerId();
+        var first=reservations.create(reader,venue.slug(),request(seat.id(),"2040-06-01T09:00:00+08:00"));
+        // No lifecycle.refresh call: create must expire the row inside its own transaction.
+        clock.at("2040-06-01T02:00:00Z");
+        var next=reservations.create(reader,venue.slug(),request(seat.id(),"2040-06-01T11:00:00+08:00"));
+        assertEquals("COMPLETED",reservations.mine(reader).stream().filter(r->r.id().equals(first.id())).findFirst().orElseThrow().status());
+        assertEquals("RESERVED",next.status());
+        var conflict=assertThrows(ApiException.class,()->reservations.create(reader,venue.slug(),request(seat.id(),"2040-06-02T10:00:00+08:00")));
+        assertEquals("ACTIVE_RESERVATION_EXISTS",conflict.code());assertTrue(conflict.getMessage().contains("2040-06-01 11:00"));assertTrue(conflict.getMessage().contains("北京时间"));
+        clock.at("2040-06-01T04:00:00Z");
+        assertEquals("COMPLETED",reservations.readerAction(reader,next.id(),"finish").status());
+        assertEquals("COMPLETED",reservations.readerAction(reader,next.id(),"finish").status());
+    }
     private int tryReserve(long reader, SeatReservations.Create input) {
         return tryReserve(reader, input, "SLOT_UNAVAILABLE");
     }

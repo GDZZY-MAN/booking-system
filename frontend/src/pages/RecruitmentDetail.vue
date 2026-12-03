@@ -6,7 +6,7 @@ import { recruitStates, type RecruitCard, type StudyGroup } from '../study'
 import SiteHeader from '../components/SiteHeader.vue'
 const route=useRoute(),router=useRouter(),card=ref<RecruitCard>(),busy=ref(false),error=ref('')
 const id=String(route.params.id)
-const profileLink=computed(()=>{const date=new Date(dayOf(card.value!.startsAt)+'T00:00:00Z');date.setUTCDate(date.getUTCDate()-(date.getUTCDay()+6)%7);return {path:'/reader/study',query:{view:'profile',week:date.toISOString().slice(0,10)}}})
+const profileLink=computed(()=>{const date=new Date(dayOf(card.value!.startsAt)+'T00:00:00Z');date.setUTCDate(date.getUTCDate()-(date.getUTCDay()+6)%7);return {path:'/reader/timetable',query:{week:date.toISOString().slice(0,10)}}})
 async function load(){error.value='';try{const v=await api<Viewer>('/auth/me');if(v.role!=='READER'){await router.replace(workspaceFor(v.role));return}card.value=await api('/reader/study/recruitments/'+id)}catch(e){if(e instanceof ApiError && e.status===401)await router.replace({path:'/reader/login',query:{next:route.fullPath}});else error.value=message(e)}}
 async function apply(){if(busy.value||!card.value)return;busy.value=true;error.value='';try{const g=await api<StudyGroup>('/reader/study/recruitments/'+id+'/apply','POST',{version:card.value.version});await router.push('/reader/groups/'+g.id)}catch(e){error.value=message(e)}finally{busy.value=false}}
 void load()

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError, api, dayOf, message, newRequestKey, timeOf, workspaceFor, type Viewer } from '../api'
 import { chatStatus, reminders, type Chat, type ChatMessage, type Preferences, type QuietNotice, type SentNotice } from '../social'
@@ -9,6 +9,8 @@ import type { GroupNotification } from '../study'
 import { useMobile } from '../mobile'
 import { currentReservation, type SeatReservation } from '../library'
 const mobile = useMobile()
+const history = ref<HTMLElement>()
+const conversationMenu = ref<HTMLDetailsElement>()
 const root = '/reader/social'
 const route = useRoute()
 const router = useRouter()
@@ -30,6 +32,15 @@ const chatError = ref('')
 const openingGroup = ref<number | null>(null)
 const notice = ref('')
 const active = computed(() => chats.value.find(chat => chat.id === selected.value))
+watch([selected, () => messages.value.at(-1)?.id], async ([id], [previousId]) => {
+  if (!mobile.value) return
+  const list = history.value
+  const atBottom = !list || list.scrollHeight - list.scrollTop - list.clientHeight < 64
+  const follow = id !== previousId || atBottom || messages.value.at(-1)?.mine
+  if (id !== previousId && conversationMenu.value) conversationMenu.value.open = false
+  await nextTick()
+  if (follow && history.value) history.value.scrollTop = history.value.scrollHeight
+})
 let disposed = false
 let poll: ReturnType<typeof setTimeout> | undefined
 let lastSend: { id: string; text: string; key: string } | undefined
@@ -187,8 +198,8 @@ void start()
     <p v-if="error" class="notice error" role="alert">{{ error }} <button class="text-button" @click="start">重试</button></p>
     <p v-if="notice" class="notice success" role="status">{{ notice }}</p>
     <p v-if="entryNotice" class="notice" role="status">{{ entryNotice }} <RouterLink to="/libraries">去预约座位</RouterLink></p>
-    <details v-if="inboxServices.length" class="panel compact-details" :open="inboxServices.some(n=>!n.seen)"><summary>服务进度通知 · {{ inboxServices.filter(n=>!n.seen).length }} 条未读</summary><article v-for="n in inboxServices" :key="n.id" class="social-notice"><p>{{ n.body }}</p><small>{{ dayOf(n.createdAt) }} {{ timeOf(n.createdAt) }}</small><button v-if="!n.seen" class="button button-small" @click="api('/reader/service-notices/'+n.id+'/seen','POST').then(()=>refreshInbox()).catch(e=>error=message(e))">标记已读</button><RouterLink class="button button-small" to="/reader">查看我的安排</RouterLink></article></details>
-    <details v-if="inboxGroups.length" class="panel compact-details" :open="inboxGroups.some(n=>!n.seen)"><summary>组队通知 · {{ inboxGroups.filter(n=>!n.seen).length }} 条未读</summary><article v-for="item in inboxGroups" :key="item.id" class="social-notice"><p>{{ item.body }}</p><small>{{ dayOf(item.createdAt) }} {{ timeOf(item.createdAt) }}</small><button class="button button-small" :disabled="openingGroup !== null" @click="openGroup(item)">{{ item.seen?'查看小组':'查看并标记已读' }}</button></article></details>
+    <details v-if="inboxServices.length" class="panel compact-details message-notifications" :open="inboxServices.some(n=>!n.seen)"><summary>服务进度通知 · {{ inboxServices.filter(n=>!n.seen).length }} 条未读</summary><article v-for="n in inboxServices" :key="n.id" class="social-notice"><p>{{ n.body }}</p><small>{{ dayOf(n.createdAt) }} {{ timeOf(n.createdAt) }}</small><div class="actions"><button v-if="!n.seen" class="button button-small" @click="api('/reader/service-notices/'+n.id+'/seen','POST').then(()=>refreshInbox()).catch(e=>error=message(e))">标记已读</button><RouterLink class="button button-small" to="/reader">查看我的安排</RouterLink></div></article></details>
+    <details v-if="inboxGroups.length" class="panel compact-details message-notifications" :open="inboxGroups.some(n=>!n.seen)"><summary>组队通知 · {{ inboxGroups.filter(n=>!n.seen).length }} 条未读</summary><article v-for="item in inboxGroups" :key="item.id" class="social-notice"><p>{{ item.body }}</p><small>{{ dayOf(item.createdAt) }} {{ timeOf(item.createdAt) }}</small><div class="actions"><button class="button button-small" :disabled="openingGroup !== null" @click="openGroup(item)">{{ item.seen?'查看小组':'查看并标记已读' }}</button></div></article></details>
     <details class="social-settings compact-details">
       <summary>昵称与免打扰</summary>
       <form class="form-stack" @submit.prevent="savePreferences">
@@ -226,8 +237,8 @@ void start()
         <button v-if="selected" type="button" class="nav-link conversation-back" @click="returnToChats">‹ 返回会话列表</button>
         <p v-if="!active" class="muted">选择一个聊天邀请或会话。</p>
         <template v-else>
-          <div class="panel-heading"><h2>{{ active.nickname }}</h2><span class="status">{{ chatStatus(active) }}</span></div>
-          <div class="panel-heading"><p class="muted">{{ active.context === 'STUDY' ? '学习搭子交流' : active.venueName + ' · 馆内聊天' }}</p><RouterLink v-if="active.status === 'ACCEPTED'" class="button button-small" :to="'/reader/study?chat='+active.id">邀请一起约时间</RouterLink></div>
+          <div class="panel-heading conversation-heading"><h2>{{ active.nickname }}</h2><span class="status">{{ chatStatus(active) }}</span></div>
+          <div class="panel-heading conversation-context"><p class="muted">{{ active.context === 'STUDY' ? '学习搭子交流' : active.venueName + ' · 馆内聊天' }}<span class="mobile-only conversation-mobile-status">{{ chatStatus(active) }}</span></p><RouterLink v-if="active.status === 'ACCEPTED'" class="button button-small desktop-only" :to="'/reader/study?chat='+active.id">邀请一起约时间</RouterLink></div>
           <template v-if="active.status === 'PENDING'">
             <p>{{ active.incoming ? (active.context === 'STUDY' ? '这位学习搭子想与你交流，共同学习需要你接受邀请。' : '有位同馆读者想和你聊聊。你可以稍后再处理；在你选择前，邀请会一直保留。') : '邀请已发送，等待对方接受。' }}</p>
             <div v-if="active.incoming" class="actions">
@@ -235,7 +246,7 @@ void start()
               <button class="button button-outline" :disabled="busy" @click="perform('/chats/' + active.id + '/decline')">拒绝邀请</button>
             </div>
           </template>
-          <div v-if="['ACCEPTED', 'CLOSED'].includes(active.status)" class="chat-history" aria-label="最近 100 条聊天消息">
+          <div v-if="['ACCEPTED', 'CLOSED'].includes(active.status)" ref="history" class="chat-history" aria-label="最近 100 条聊天消息">
             <p v-if="!messages.length" class="muted">还没有消息。</p>
             <article v-for="entry in messages" :key="entry.id" class="chat-bubble" :class="{ mine: entry.mine }">
               <small>{{ entry.mine ? '我' : active.nickname }} · {{ timeOf(entry.createdAt) }}</small><p>{{ entry.body }}</p>
@@ -248,11 +259,15 @@ void start()
               <button class="button button-dark" :disabled="busy || !draft.trim()">发送</button>
             </form>
           </template>
+          <details ref="conversationMenu" class="conversation-options" :open="!mobile">
+          <summary class="mobile-only" aria-label="会话操作">•••</summary>
           <div class="actions conversation-actions">
+            <RouterLink v-if="active.status === 'ACCEPTED'" class="button button-small mobile-only" :to="'/reader/study?chat='+active.id">邀请一起约时间</RouterLink>
             <button v-if="active.status === 'PENDING' && !active.incoming" class="button button-ghost" :disabled="busy" @click="perform('/chats/' + active.id + '/withdraw')">撤回邀请</button>
             <button v-if="active.status === 'ACCEPTED'" class="button button-ghost" :disabled="busy" @click="perform('/chats/' + active.id + '/close')">结束会话</button>
             <button class="button button-ghost" :disabled="busy" @click="perform('/chats/' + active.id + '/block')">屏蔽对方</button>
           </div>
+          </details>
         </template>
       </section>
     </div>

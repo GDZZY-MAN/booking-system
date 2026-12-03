@@ -7,6 +7,9 @@ import {parseTimetable,type OcrResult,type CourseDraft} from '../timetableParser
 const emit=defineEmits<{imported:[rows:Busy[]]}>()
 const source=ref(''),result=ref<OcrResult>(),courses=ref<CourseDraft[]>([]),loading=ref(false),error=ref(''),warnings=ref<string[]>([]),timeText=ref('')
 const selected=ref<number|null>(null),draft=ref<CourseDraft>(),editStart=ref(''),editEnd=ref('')
+const details=ref<HTMLDetailsElement>()
+function open(){if(details.value){details.value.open=true;details.value.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})}}
+defineExpose({dirty:computed(()=>!!source.value),open})
 const timelineItems=computed(()=>courses.value.map((course,id)=>({...course,id,badge:course.warnings.length?'待核对':'已识别',uncertain:!!course.warnings.length})))
 const included=computed(()=>courses.value.filter(c=>!c.excluded))
 const unresolved=computed(()=>included.value.filter(c=>c.warnings.length||c.startMinute===null||c.endMinute===null))
@@ -31,7 +34,7 @@ function saveCourse(){if(!draft.value||selected.value===null)return;const start=
 function useCourses(){if(unresolved.value.length||!included.value.length)return;emit('imported',included.value.map(c=>({weekday:c.weekday,label:c.label,startMinute:c.startMinute!,endMinute:c.endMinute!,kind:'COURSE'})));source.value='';result.value=undefined;courses.value=[]}
 </script>
 <template>
-  <details class="import-panel">
+  <details ref="details" class="import-panel">
     <summary>从课表截图识别课程</summary>
     <p class="muted">自动读取星期、左侧时间与课程块。识别完成后先看周课表，有疑点的课程会单独标出。</p>
     <label class="upload-label">上传所选周截图<input type="file" accept="image/png,image/jpeg" :disabled="loading" @change="upload" /></label>

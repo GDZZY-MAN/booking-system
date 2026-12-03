@@ -15,12 +15,6 @@ async function context(options = {}) {
 }
 const at = (page, path) => page.waitForURL(url => url.pathname === path)
 const clearFog = page => page.locator('.cloud-transition').waitFor({ state: 'detached' })
-const homepage = async page => {
-  await page.goto(origin + '/')
-  if (new URL(page.url()).pathname === '/welcome') await page.getByRole('link', { name: '直接进入', exact: false }).click()
-  await at(page, '/')
-  await page.locator('.home-portal').first().waitFor()
-}
 try {
   const page = await context({ viewport: { width: 1440, height: 1000 } })
   await page.goto(origin + '/')

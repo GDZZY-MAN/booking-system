@@ -1,0 +1,40 @@
+{
+  "spaces": [
+    {
+      "shopId": 1,
+      "slug": "youyue-study-demo",
+      "name": "图书馆",
+      "description": "用于体验学习搭子与组队选座的虚构空间。",
+      "openMinute": 480,
+      "closeMinute": 1320,
+      "slotMinutes": 180,
+      "spaceType": "LIBRARY",
+      "quietLevel": "QUIET",
+      "address": "校园演示学习区",
+      "rules": "虚构空间，仅供体验组队预约。",
+      "seatCount": 64,
+      "windowCount": 12,
+      "powerCount": 12,
+      "floors": "1",
+      "cover": ""
+    }
+  ],
+  "services": [
+    {
+      "slug": "zzy-study",
+      "name": "小帅小美补习店",
+      "description": "小帅小美给你补习",
+      "category": "OTHER",
+      "address": "线上",
+      "serviceCount": 1,
+      "staffCount": 2,
+      "rating": null,
+      "reviewCount": 0,
+      "logo": "",
+      "cover": "",
+      "minPriceCents": 10000,
+      "hasFree": false,
+      "serviceType": "补习"
+    }
+  ]
+}
