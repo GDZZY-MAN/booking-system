@@ -47,13 +47,13 @@ public class ApiErrors {
         if ("23505".equals(state)) {
             return business(ApiException.conflict("ALREADY_EXISTS", "这个账号或记录已存在，请检查后重试。"));
         }
-        log.warn("Database request failed: {} ({})", error.getClass().getSimpleName(), state);
+        log.warn("Database request failed: {} ({})", error.getClass().getSimpleName(), state, error);
         return unavailable();
     }
 
     @ExceptionHandler({CannotCreateTransactionException.class, TransactionSystemException.class})
     public ResponseEntity<ErrorBody> transaction(Exception error) {
-        log.warn("Database transaction failed: {}", error.getClass().getSimpleName());
+        log.warn("Database transaction failed: {}", error.getClass().getSimpleName(), error);
         return unavailable();
     }
 

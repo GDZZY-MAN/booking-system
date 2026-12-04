@@ -2,6 +2,7 @@
 import {ref,computed} from 'vue'
 import WeeklyTimeline from './WeeklyTimeline.vue'
 import {api,message} from '../api'
+import { MAX_IMAGE_BYTES, readDataUrl } from '../image'
 import {weekdays,minuteText,parseMinute,type Busy} from '../study'
 import {parseTimetable,type OcrResult,type CourseDraft} from '../timetableParser'
 const emit=defineEmits<{imported:[rows:Busy[]]}>()
@@ -19,10 +20,26 @@ function apply(manual=false){if(!result.value)return;let times: {startMinute:num
  const parsed=parseTimetable(result.value,times);courses.value=parsed.courses;warnings.value=parsed.warnings;selected.value=null;draft.value=undefined
  if(!manual)timeText.value=parsed.times.map(t=>minuteText(t.startMinute)+'-'+minuteText(t.endMinute)).join('\n')
 }
-async function upload(event:Event){const file=(event.target as HTMLInputElement).files?.[0];if(!file)return
- if(!['image/png','image/jpeg'].includes(file.type)||file.size>5*1024*1024){error.value='请选择5MB以内的PNG或JPG课表截图。';return}
- source.value=await new Promise<string>((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result as string);r.onerror=reject;r.readAsDataURL(file)})
- await recognize()
+async function upload(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file || loading.value) return
+  if (!['image/png', 'image/jpeg'].includes(file.type) || file.size > MAX_IMAGE_BYTES) {
+    error.value = '请选择5MB以内的PNG或JPG课表截图。'
+    return
+  }
+  loading.value = true
+  error.value = ''
+  try {
+    source.value = await readDataUrl(file)
+  } catch (issue) {
+    error.value = message(issue)
+    return
+  } finally {
+    loading.value = false
+  }
+  await recognize()
 }
 async function recognize(){if(!source.value||loading.value)return;loading.value=true;error.value='';courses.value=[];result.value=undefined
  try{result.value=await api<OcrResult>('/reader/study/recognize','POST',{image:source.value},60000);apply();if(!courses.value.length)error.value='未能定位课程块，请换一张完整清晰的周课表，或直接在下方手动添加课程。'}
@@ -36,8 +53,8 @@ function useCourses(){if(unresolved.value.length||!included.value.length)return;
 <template>
   <details ref="details" class="import-panel">
     <summary>从课表截图识别课程</summary>
-    <p class="muted">自动读取星期、左侧时间与课程块。识别完成后先看周课表，有疑点的课程会单独标出。</p>
-    <label class="upload-label">上传所选周截图<input type="file" accept="image/png,image/jpeg" :disabled="loading" @change="upload" /></label>
+    <p class="muted">上传课表截图，自动识别，保存前记得核对；有疑点的课程会单独标出。</p>
+    <label class="upload-label">上传所选周截图，JPG / PNG，5 MB 以内。<input type="file" aria-label="上传所选周截图" accept="image/png,image/jpeg" :disabled="loading" @change="upload" /></label>
     <p v-if="loading" role="status">正在识别课程和时间，请稍候…</p>
     <p v-if="error" role="alert" class="notice error">{{error}}</p>
     <div v-if="source" class="import-review">

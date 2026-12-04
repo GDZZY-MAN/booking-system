@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { placeFloorSeats, type Seat } from '../library'
+import { useMobile } from '../mobile'
 
 const props = defineProps<{ seats: Seat[]; selected: number; disabled?: boolean; purpose?: 'contact'; visibleIds?: number[] }>()
 const emit = defineEmits<{ select: [id: number] }>()
 const floor = ref(0)
 const zoom = ref(1)
-const view = ref<'map' | 'list'>('map')
+const mobile = useMobile()
+const view = ref<'map' | 'list'>(mobile.value && props.purpose !== 'contact' ? 'list' : 'map')
 const floors = computed(() => [...new Set(props.seats.map(seat => seat.floor ?? 0))].sort((a, b) => a - b))
 watch(floors, values => {
   if (!values.includes(floor.value)) floor.value = values[0] ?? 0

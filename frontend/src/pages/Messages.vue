@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ApiError, api, dayOf, message, newRequestKey, timeOf, workspaceFor, type Viewer } from '../api'
 import { chatStatus, reminders, type Chat, type ChatMessage, type Preferences, type QuietNotice, type SentNotice } from '../social'
 import SiteHeader from '../components/SiteHeader.vue'
-import { syncInbox, unreadMessages as unread, inboxGroups,inboxServices,refreshInbox } from '../readerInbox'
+import { syncInbox, unreadMessages as unread, inboxGroups,refreshInbox } from '../readerInbox'
 import type { GroupNotification } from '../study'
 import { useMobile } from '../mobile'
 import { currentReservation, type SeatReservation } from '../library'
@@ -198,7 +198,6 @@ void start()
     <p v-if="error" class="notice error" role="alert">{{ error }} <button class="text-button" @click="start">重试</button></p>
     <p v-if="notice" class="notice success" role="status">{{ notice }}</p>
     <p v-if="entryNotice" class="notice" role="status">{{ entryNotice }} <RouterLink to="/libraries">去预约座位</RouterLink></p>
-    <details v-if="inboxServices.length" class="panel compact-details message-notifications" :open="inboxServices.some(n=>!n.seen)"><summary>服务进度通知 · {{ inboxServices.filter(n=>!n.seen).length }} 条未读</summary><article v-for="n in inboxServices" :key="n.id" class="social-notice"><p>{{ n.body }}</p><small>{{ dayOf(n.createdAt) }} {{ timeOf(n.createdAt) }}</small><div class="actions"><button v-if="!n.seen" class="button button-small" @click="api('/reader/service-notices/'+n.id+'/seen','POST').then(()=>refreshInbox()).catch(e=>error=message(e))">标记已读</button><RouterLink class="button button-small" to="/reader">查看我的安排</RouterLink></div></article></details>
     <details v-if="inboxGroups.length" class="panel compact-details message-notifications" :open="inboxGroups.some(n=>!n.seen)"><summary>组队通知 · {{ inboxGroups.filter(n=>!n.seen).length }} 条未读</summary><article v-for="item in inboxGroups" :key="item.id" class="social-notice"><p>{{ item.body }}</p><small>{{ dayOf(item.createdAt) }} {{ timeOf(item.createdAt) }}</small><div class="actions"><button class="button button-small" :disabled="openingGroup !== null" @click="openGroup(item)">{{ item.seen?'查看小组':'查看并标记已读' }}</button></div></article></details>
     <details class="social-settings compact-details">
       <summary>昵称与免打扰</summary>

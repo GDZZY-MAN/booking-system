@@ -1,40 +1,20 @@
-export interface Viewer { shopId: number; employeeId: number | null; username: string; role: 'OWNER' | 'EMPLOYEE' | 'READER' | 'ADMIN'; readerId: number | null }
+export interface Viewer { shopId: number; employeeId: number | null; username: string; role: 'READER' | 'ADMIN'; readerId: number | null }
 export function workspaceFor(role: Viewer['role']): string {
-  return { OWNER: '/owner', EMPLOYEE: '/employee', READER: '/reader', ADMIN: '/admin' }[role]
+  return { READER: '/reader', ADMIN: '/admin' }[role]
 }
 export function readerDestination(value: unknown): string {
   if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//')) return '/reader'
   try {
     const url = new URL(value, location.origin)
-    const allowed = /^\/(library|s)\/[a-z0-9-]+$/.test(url.pathname)
+    const allowed = /^\/library\/[a-z0-9-]+$/.test(url.pathname)
       || ['/reader/study', '/reader/messages', '/reader/timetable'].includes(url.pathname)
       || /^\/reader\/groups\/[a-f0-9-]{36}$/.test(url.pathname)
       || /^\/reader\/recruitments\/[a-f0-9-]{36}$/.test(url.pathname)
-      || /^\/queue\/[a-f0-9-]{36}$/.test(url.pathname)
     return url.origin === location.origin && allowed ? url.pathname + url.search : '/reader'
   } catch { return '/reader' }
 }
-export interface Shop { id: number; slug: string; name: string; description: string; published: boolean; resourceKind: 'MERCHANT' | 'CAMPUS'; merchantState: MerchantState; reviewNote: string; setupComplete: boolean }
-export type MerchantState = 'DRAFT' | 'PENDING' | 'APPROVED' | 'REJECTED' | 'SUSPENDED' | 'DELETED'
-export const merchantStates: Record<MerchantState, string> = { DRAFT: '待完善', PENDING: '待审核', APPROVED: '审核通过', REJECTED: '已驳回', SUSPENDED: '平台已下架', DELETED: '已删除（回收站）' }
-export interface Setup { hasActiveService: boolean; hasBookableEmployee: boolean }
-export interface Offering {
-  id: number; name: string; durationMinutes: number; startIntervalMinutes?: number | null; active: boolean
-  priceMode: 'FIXED' | 'FREE' | 'INQUIRE'; priceCents: number | null
-}
-export function yuan(cents: number) {
-  return '¥' + (cents / 100).toLocaleString('zh-CN', { maximumFractionDigits: 2 })
-}
-export function priceLabel(service: Offering) {
-  if (service.priceMode === 'FREE') return '免费'
-  return service.priceMode === 'FIXED' && service.priceCents != null ? yuan(service.priceCents) : '价格咨询'
-}
-export interface Shift { weekday: number; startMinute: number; endMinute: number }
-export interface Employee { id: number; name: string; active: boolean; serviceIds: number[]; shifts: Shift[]; closedDates: string[] }
+export interface Shop { id: number; slug: string; name: string; description: string; published: boolean; resourceKind: 'CAMPUS'; setupComplete: boolean }
 export interface Slot { startsAt: string; endsAt: string }
-export interface Receipt extends Slot { id: string; serviceName: string; employeeName: string; status: 'CONFIRMED' | 'CANCELLED' }
-export interface Order extends Receipt { serviceId: number; employeeId: number; customerName: string; contact: string; source:string; serviceState: string; executionVersion:number; actualStartedAt:string|null; actualEndedAt:string|null; expectedEndAt:string|null }
-export interface PublicShop { name: string; description: string; services: Offering[]; discovery?: import('./campus').Discovery }
 interface Csrf { token: string; headerName: string }
 
 export class ApiError extends Error {

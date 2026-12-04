@@ -1,6 +1,10 @@
 <script setup lang="ts">
 defineProps<{ name: string }>()
 const paths: Record<string, string> = {
+  home: 'm3 10 9-7 9 7M5 9v12h14V9M9 21v-7h6v7',
+  library: 'm3 8 9-5 9 5H3Zm2 11h14M3 21h18M6 10v7m4-7v7m4-7v7m4-7v7',
+  sliders: 'M3 7h10m4 0h4M3 17h4m4 0h10M13 4v6M8 14v6',
+  arrow: 'M4 12h15m-6-6 6 6-6 6',
   layers: 'm3 7 9-5 9 5-9 5-9-5Zm0 5 9 5 9-5M3 17l9 5 9-5',
   seat: 'M6 11h12v7H6zM9 11V4h6v7M7 18v3m10-3v3',
   shop: 'm3 10 3-6h12l3 6H3Zm1 0v11h16V10M9 21v-7h6v7',

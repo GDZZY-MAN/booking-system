@@ -1,0 +1,170 @@
+/* Shared phone layouts. Each appearance keeps its own action and surface colors. */
+@media (max-width: 760px) {
+  html[data-theme] .app-shell {
+    --booking-banner: color-mix(in srgb, var(--action-soft-fg) 48%, #192331);
+    background: var(--paper);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    font-size: 1rem;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  html[data-theme="purple"] .app-shell {
+    --paper: #f7f7f9;
+    --white: #fff;
+    --surface: #eeeef3;
+    --field: #fff;
+    --line: #dddde5;
+    --line2: #c4c4d0;
+    --ink: #20212a;
+    --ink2: #474957;
+    --muted: #626470;
+    --action-bg: #5146ac;
+    --action-fg: #fff;
+    --action-soft-bg: #efedfb;
+    --action-soft-fg: #4d429e;
+    --selected-border: #6a60ba;
+    --accent: var(--action-bg);
+    --soft: var(--action-soft-bg);
+    --focus: var(--accent);
+  }
+  html[data-theme="butter"] .app-shell { --selected-border: var(--action-soft-fg); }
+  .app-shell :where(a, button, summary, select, label.check) { touch-action: manipulation; }
+  html[data-theme] .app-shell :is(a, button, summary, input, select, textarea, [tabindex]):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  html[data-theme] .app-shell .venue-search input:focus-visible { outline: none; }
+  html[data-theme] .app-shell :is(.content-width, .site-header-inner) { max-width: 42rem; }
+  html[data-theme] .app-shell .page-space { margin-block: 16px 24px; }
+  html[data-theme] .app-shell h1 { font-size: 1.8rem; line-height: 1.25; letter-spacing: -.04em; }
+  html[data-theme] .app-shell .panel h2 { font-size: 1.16rem; line-height: 1.4; letter-spacing: -.015em; }
+  html[data-theme] .app-shell .panel { min-width: 0; border: 1px solid var(--line); border-radius: 17px; background: var(--white); box-shadow: none; backdrop-filter: none; }
+  .app-shell .panel-heading { flex-wrap: wrap; }
+  .app-shell .panel-heading > *, .app-shell .actions > * { min-width: 0; }
+  .app-shell .muted { color: var(--muted); }
+  html[data-theme] .app-shell :is(.button, .text-button, .goal-chip, .busy-delete, .password-toggle, .group-link, .check, .compact-details > summary) {
+    min-height: 44px;
+    font-family: inherit;
+    letter-spacing: normal;
+  }
+  html[data-theme] .app-shell :is(.button, .text-button) { border-radius: 11px; font-size: .9rem; font-weight: 600; box-shadow: none; transition: transform .16s ease-out, background-color .12s ease-out; }
+  html[data-theme] .app-shell :is(.button, .text-button):active:not(:disabled) { transform: scale(.98); letter-spacing: normal; transition-duration: 0s; }
+  html[data-theme] .app-shell :is(.button-dark, a.button-dark) { border-color: transparent; background: var(--action-bg); color: var(--action-fg); }
+  html[data-theme] .app-shell :is(.button-soft, a.button-soft) { border-color: transparent; background: var(--action-soft-bg); color: var(--action-soft-fg); }
+  html[data-theme] .app-shell .button-outline { border-color: var(--line2); background: var(--white); color: var(--ink); }
+  html[data-theme] .app-shell :is(input:not([type=checkbox],[type=radio],[type=file]), select, textarea) { min-width: 0; font-size: max(16px, 1rem); }
+  .app-shell :is(input,select,textarea) { accent-color: var(--action-soft-fg); }
+  html[data-theme] .app-shell .notice { border-radius: 12px; box-shadow: none; overflow-wrap: anywhere; }
+  html[data-theme] .app-shell .auth-switch a { display: inline-flex; align-items: center; min-height: 44px; }
+
+  /* Solid header and booking summary. Only the tab bar uses a translucent material. */
+  html[data-theme] .app-shell .site-header, html[data-theme] .reader-area .home-immersive > .site-header { position: sticky; top: 0; z-index: 20; color: var(--ink); background: var(--paper); border-bottom: 1px solid var(--line); box-shadow: none; backdrop-filter: none; }
+  html[data-theme] .app-shell .site-header .clean-header { min-height: 52px; padding-block: 3px; }
+  html[data-theme] .app-shell .header-brand .brand, .mobile-welcome-header .brand { display: inline-flex; min-height: 44px; align-items: center; color: var(--ink); }
+  html[data-theme] .app-shell .mobile-detail-header .header-brand > .brand { display: none; }
+  html[data-theme] .app-shell .header-account .action-menu > summary { min-height: 44px; padding: 8px 10px; border-radius: 11px; background: var(--surface); color: var(--ink); }
+  html[data-theme] .app-shell .action-menu-content { max-width: calc(100vw - 32px); max-height: min(66dvh, 30rem); overflow: auto; overscroll-behavior: contain; background: var(--white); color: var(--ink); }
+  html[data-theme] .app-shell .action-menu-content :is(a, button, summary) { min-height: 44px; }
+  html[data-theme] .app-shell .mobile-welcome-footer .action-menu-content { inset: auto auto calc(100% + 6px) 50%; width: min(240px, calc(100vw - 32px)); transform: translateX(-50%); }
+  html[data-theme] .app-shell .mobile-page-title .back-button { flex: none; width: 44px; min-width: 44px; min-height: 44px; padding: 0; color: var(--action-soft-fg); }
+  html[data-theme] .app-shell .section-back .back-button { width: auto; gap: 5px; font-size: .9rem; font-weight: 550; }
+  .app-shell .mobile-page-title > span { font-size: .94rem; font-weight: 620; }
+  html[data-theme] .reader-area .campus-tabs {
+    grid-template-columns: repeat(4,minmax(0,1fr)); gap: 0;
+    padding: 4px max(8px,env(safe-area-inset-right)) max(4px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));
+    border-top: 1px solid var(--line); background: var(--white); box-shadow: none;
+  }
+  @supports (backdrop-filter: blur(16px)) or (-webkit-backdrop-filter: blur(16px)) {
+    html[data-theme] .reader-area .campus-tabs { background: color-mix(in srgb,var(--white) 92%,transparent); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+  }
+  html[data-theme] .reader-area .campus-tabs a { min-height: 48px; gap: 1px; background: transparent; color: var(--muted); font-size: .72rem; }
+  html[data-theme] .reader-area .campus-tabs a[aria-current] { color: var(--action-soft-fg); font-weight: 700; }
+  html[data-theme] .reader-area.keyboard-open .campus-tabs { display: none !important; }
+  .app-shell .reader-invitation-prompt { max-width: calc(100% - 24px); }
+
+  /* Time and seat selection */
+  html[data-theme] .reader-area .booking-page { padding-bottom: 0; }
+  html[data-theme] .reader-area .booking-page .library-heading { margin: 0 0 8px; }
+  html[data-theme] .reader-area .booking-page .library-heading h1 { margin: 3px 0 0; }
+  .booking-page .library-heading .section-label { color: var(--muted); letter-spacing: 0; }
+  html[data-theme] .reader-area .booking-page .detail-cover { width: 100%; height: clamp(88px,16vh,135px); object-fit: cover; border-radius: 15px; }
+  html[data-theme] .reader-area .library-layout > .panel { padding: 0; border: 0; background: transparent; }
+  html[data-theme] .reader-area .booking-steps > div { gap: 8px; padding-block: 0 8px; margin: 0 0 14px; border-bottom: 1px solid var(--line); }
+  .booking-steps button { justify-content: flex-start; font-size: .88rem; }
+  html[data-theme] .booking-steps button span { width: 22px; height: 22px; background: var(--surface); color: var(--muted); }
+  html[data-theme] .booking-steps button[aria-current] { color: var(--action-soft-fg); }
+  html[data-theme] .booking-steps button[aria-current] span { background: var(--action-bg); color: var(--action-fg); }
+  html[data-theme] .reader-area .booking-time-summary { padding: 9px 12px; border-radius: 12px; background: var(--white); }
+  html[data-theme] .reader-area .mobile-booking-bar { padding: 7px 16px; border-top: 1px solid var(--line); box-shadow: none; background: var(--white); }
+  html[data-theme] .reader-area:not(.has-mobile-tabs) .mobile-booking-bar { padding-bottom: max(7px,env(safe-area-inset-bottom)); }
+  html[data-theme] .reader-area .mobile-booking-content { max-width: 42rem; }
+  html[data-theme] .reader-area .mobile-booking-bar .button { min-height: 46px; }
+  html[data-theme] .reader-area .mobile-booking-summary strong { font-size: .88rem; }
+  html[data-theme] .reader-area .mobile-booking-summary small { font-size: .76rem; }
+  html[data-theme] .reader-area .seat-list-item { min-height: 76px; padding: 10px 12px; gap: 3px; border-radius: 12px; }
+  html[data-theme] .reader-area .seat-list-item[aria-pressed=true] { border-color: var(--selected-border); background: var(--action-soft-bg); box-shadow: inset 0 0 0 1px var(--selected-border); }
+  html[data-theme] .reader-area .seat-list-item[aria-pressed=true] > span { color: var(--action-soft-fg); font-weight: 700; }
+
+  /* Common segmented controls in the agenda, seat picker, inbox and study groups. */
+  html[data-theme] .reader-area :is(.agenda-periods, .seat-view-switch, .messages-page .section-tabs, .study-page > nav[aria-label="组队功能"]) {
+    display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); align-items: stretch; gap: 2px;
+    padding: 3px; border: 0; border-radius: 13px; background: var(--surface);
+  }
+  html[data-theme] .reader-area .seat-view-switch { display: grid !important; }
+  html[data-theme] .reader-area :is(.agenda-periods, .seat-view-switch, .messages-page .section-tabs, .study-page > nav[aria-label="组队功能"]) > .button {
+    min-width: 0; min-height: 44px; margin: 0; padding: 4px; border: 0; background: transparent; color: var(--muted); white-space: normal; font-size: .83rem; line-height: 1.4;
+  }
+  html[data-theme] .reader-area :is(.agenda-periods, .seat-view-switch, .messages-page .section-tabs, .study-page > nav[aria-label="组队功能"]) > .button[aria-pressed=true] {
+    background: var(--white); color: var(--ink); box-shadow: 0 1px 3px #17162620; font-weight: 700;
+  }
+  .agenda-mobile-heading, .agenda-mobile-filter, .schedule-mobile-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+  .agenda-mobile-heading { margin-bottom: 14px; }
+  .agenda-mobile-heading h1, .schedule-mobile-heading h1, .study-page > .panel-heading h1 { margin: 0; }
+  .agenda-mobile-heading a, .schedule-mobile-heading a { display: inline-flex; align-items: center; min-height: 44px; color: var(--action-soft-fg); text-decoration: none; font-size: .9rem; }
+  .agenda-mobile-filter { margin: 9px 0 12px; }
+  .agenda-mobile-filter label { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: .8rem; }
+  .agenda-mobile-filter select { width: auto; min-height: 44px; height: auto; padding-block: 6px; }
+  html[data-theme] .reader-area .agenda-next { border-radius: 16px; background: var(--action-soft-bg); border: 0; }
+  html[data-theme] .reader-area .agenda-next .button { background: var(--white); color: var(--action-soft-fg); }
+  html[data-theme] .reader-area .agenda-day > h2 { margin-block: 20px 8px; font-size: 1.05rem; }
+  .study-mobile-home > p { margin: 0 0 14px; color: var(--muted); font-size: .92rem; }
+  .study-choices { border: 1px solid var(--line); border-radius: 18px; background: var(--white); }
+  .study-choices button { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 13px; width: 100%; min-height: 70px; padding: 12px 16px; border: 0; background: transparent; color: var(--ink); text-align: left; font: inherit; cursor: pointer; }
+  .study-choices button + button { border-top: 1px solid var(--line); }
+  .study-choices button:active { background: var(--surface); }
+  .study-choices button span { display: grid; gap: 3px; }
+  .study-choices small { color: var(--muted); font-size: .8rem; }
+  .study-choices svg:first-child { color: var(--action-soft-fg); }
+  .study-choices svg:last-child { width: 14px; height: 14px; color: var(--muted); }
+
+  /* Timetable, messages, account and staff workspaces */
+  html[data-theme] .reader-area .notebook :is(.notebook-paper,.notebook-save-panel,.notebook-settings) { background: var(--white); color: var(--ink); border: 1px solid var(--line); border-radius: 16px; box-shadow: none; }
+  .notebook .notebook-kicker, .notebook .notebook-sticker { display: none; }
+  .notebook .notebook-paper { container: timetable / inline-size; }
+  .notebook .notebook-date-strip { grid-template-columns: repeat(4, minmax(44px,1fr)); gap: 4px; }
+  @container timetable (min-width: 21rem) { .notebook .notebook-date-strip { grid-template-columns: repeat(7,minmax(44px,1fr)); } }
+  .app-shell .notebook-date-strip button[aria-pressed=true] { background: var(--action-soft-bg); color: var(--action-soft-fg); }
+  html[data-theme] .reader-area .messages-page.in-chat .chat-bubble, html[data-theme] .reader-area .messages-page .conversation-list { border-radius: 16px; }
+  html[data-theme] .reader-area .messages-page.in-chat .chat-bubble.mine { background: var(--action-soft-bg); color: var(--ink); }
+  html[data-theme] .app-shell .auth-panel { width: min(32rem,calc(100% - 32px)); margin: clamp(18px,5vh,40px) auto; padding: 20px; }
+  .app-shell .auth-panel h1 { margin: 4px 0 10px; }
+  .app-shell .auth-panel .form-stack { gap: 14px; }
+  .app-shell .auth-panel .auth-switch { margin-bottom: 0; }
+  .app-shell .auth-panel .password-field input { padding-right: 64px; }
+  .app-shell .workspace-content, .app-shell .workspace-body, .app-shell .admin-master-detail > * { min-width: 0; }
+  .mobile-workspace-tabs { position: sticky; top: var(--mobile-header-height,53px); z-index: 19; align-self: start; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 2px; padding: 3px; border-radius: 13px; background: var(--surface); }
+  .mobile-workspace-tabs a { display: grid; place-items: center; min-height: 44px; padding: 4px; border-radius: 10px; color: var(--muted); text-align: center; text-decoration: none; font-size: .85rem; }
+  .mobile-workspace-tabs a[aria-current] { background: var(--white); color: var(--ink); font-weight: 650; box-shadow: 0 1px 3px #17162620; }
+  .app-shell .stat-grid a { min-height: 48px; }
+}
+
+@media (max-width: 760px) and (prefers-reduced-transparency: reduce) {
+  html[data-theme] .reader-area .campus-tabs { background: var(--white); backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
+@media (max-width: 760px) and (prefers-contrast: more) {
+  html[data-theme] .app-shell { --muted: var(--ink2); --line: var(--ink2); --line2: var(--ink); --field-line: var(--ink2); }
+  html[data-theme] .reader-area .campus-tabs { background: var(--white); backdrop-filter: none; }
+  html[data-theme] .app-shell [aria-pressed=true] { outline: 2px solid currentColor; outline-offset: -2px; }
+}
+@media (max-width: 760px) and (prefers-reduced-motion: reduce) {
+  html[data-theme] .app-shell *, html[data-theme] .app-shell *::before, html[data-theme] .app-shell *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: 0s !important; scroll-behavior: auto !important; }
+  html[data-theme] .app-shell :is(.button, .text-button):active:not(:disabled), .mobile-bottom-nav a:active svg { transform: none; }
+}

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { api, message } from '../../api'
-interface Overview { pending: number; serviceToday: number; seatsToday: number; openVenues: number; closedVenues: number; venueTasks: { id: number; name: string }[] }
+interface Overview { groupsToday: number; seatsToday: number; openVenues: number; closedVenues: number; venueTasks: { id: number; name: string }[] }
 const data = ref<Overview>(), error = ref('')
 async function load() {
   error.value = ''
@@ -13,8 +13,8 @@ void load()
   <section class="panel"><h2>今日运营</h2>
     <p v-if="error" class="notice error">{{ error }} <button @click="load">重试</button></p>
     <template v-if="data"><div class="stat-grid">
-      <RouterLink to="/admin?tab=merchants&state=PENDING"><strong>{{ data.pending }}</strong>商家待审核 →</RouterLink>
-      <div><strong>{{ data.serviceToday }}</strong>今日服务预约</div><div><strong>{{ data.seatsToday }}</strong>今日座位预约</div>
+      <div><strong>{{ data.groupsToday }}</strong>今日组队活动</div>
+      <div><strong>{{ data.seatsToday }}</strong>今日座位预约</div>
       <RouterLink to="/admin?tab=venues"><strong>{{ data.openVenues }} / {{ data.closedVenues }}</strong>空间已开放 / 未开放 →</RouterLink>
     </div>
     <h3>待完善的空间</h3><p v-if="data.venueTasks.length" class="muted">请检查地点、使用规则和可用座位。</p>

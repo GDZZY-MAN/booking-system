@@ -83,8 +83,8 @@ void load()
     <nav class="section-tabs" aria-label="场馆管理选项"><button v-for="(label,key) in tabs" :key="key" class="button button-small" :aria-pressed="editor === key" @click="editor = key; unfinished = false">{{ label }}</button></nav>
     <section v-if="editor === 'overview'" class="panel"><h3>{{ spaceTypes[current.spaceType] }}</h3>
       <p>{{ current.seatCount }} 个座位 · {{ current.published ? '已开放读者预约' : '尚未开放预约' }}</p>
-      <div class="actions"><RouterLink v-if="current.published" class="button" :to="'/library/' + current.slug">查看预约页</RouterLink>
-        <button class="button button-danger" @click="deleting = current">删除空间</button></div>
+      <div class="actions"><button v-if="!current.published" class="button button-dark" @click="editor = current.seatCount ? 'hours' : 'seats'">{{ current.seatCount ? '设置开放时间并开放预约' : '添加第一个座位' }}</button><RouterLink v-if="current.published" class="button" :to="'/library/' + current.slug">查看预约页</RouterLink>
+        <ActionMenu label="更多"><button class="danger-link" @click="deleting = current">删除空间</button></ActionMenu></div>
     </section>
     <template v-else-if="editor === 'profile'"><Profile :key="selected" :root="'/admin/venues/' + selected" @saved="load" /><VenueCover :key="'cover-' + selected" :root="'/admin/venues/' + selected" /></template>
     <SharePanel v-else-if="editor === 'share'" :name="current.name" :path="'/library/' + current.slug" :open="current.published" />

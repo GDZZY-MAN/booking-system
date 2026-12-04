@@ -13,15 +13,15 @@ final class AccountSessionFilter extends OncePerRequestFilter {
     AccountSessionFilter(AccountManagement accounts) { this.accounts = accounts; }
     @Override protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = request.getRequestURI().substring(request.getContextPath().length());
-        return !(path.startsWith("/api/v1/admin/") || path.startsWith("/api/v1/owner/") || path.startsWith("/api/v1/employee/")
-                || path.startsWith("/api/v1/reader/") || path.equals("/api/v1/auth/me")
-                || ("POST".equals(request.getMethod()) && path.matches("/api/v1/public/[^/]+/bookings")));
+        return !(path.startsWith("/api/v1/admin/") || path.startsWith("/api/v1/reader/")
+                || path.equals("/api/v1/auth/me"));
     }
     @Override protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         var auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth != null && auth.getPrincipal() instanceof Accounts.Viewer viewer && !accounts.valid(viewer)) {
-            if (request.getSession(false) != null) request.getSession(false).invalidate();
+            var session = request.getSession(false);
+            if (session != null) session.invalidate();
             SecurityContextHolder.clearContext();
             response.setStatus(401);
             response.setContentType("application/json;charset=UTF-8");

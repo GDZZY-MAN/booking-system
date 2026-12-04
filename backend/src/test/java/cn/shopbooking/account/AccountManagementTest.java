@@ -46,23 +46,12 @@ class AccountManagementTest {
             statement.execute("drop schema " + SCHEMA + " cascade");
         }
     }
-    @Autowired Accounts accounts;
     @Autowired Readers readers;
     @Autowired PlatformAdmins admins;
     @Autowired AccountManagement management;
     @Autowired JdbcClient db;
     @Autowired WebApplicationContext webContext;
     @Autowired FilterChainProxy security;
-    @Autowired cn.shopbooking.shop.ShopService shops;
-    @Test void accountFirstRegistrationKeepsResumablePrivateDraft() {
-        var owner = accounts.register(new Accounts.Register("draft-owner", "draft-pass42", null, null, null, null));
-        assertFalse(shops.get(owner.shopId()).setupComplete());
-        assertFalse(shops.get(owner.shopId()).published());
-        assertEquals(owner.shopId(), accounts.login(new Accounts.Credentials("draft-owner", "draft-pass42")).shopId());
-        shops.update(owner.shopId(), new cn.shopbooking.shop.ShopService.Details("完成店铺", "介绍", "completed-draft"));
-        assertTrue(shops.get(owner.shopId()).setupComplete());
-        assertEquals("completed-draft", shops.get(owner.shopId()).slug());
-    }
     @Test void deletionRequiresExactConfirmationProtectsRelationsAndInvalidatesSessions() {
         var actor = admin("delete-admin");
         var reader = readers.register(new Accounts.Credentials("delete-reader", "reader-pass42"));
@@ -75,8 +64,6 @@ class AccountManagementTest {
         assertEquals("ACCOUNT_HAS_RECORDS", assertThrows(ApiException.class, () -> management.delete(actor,"READER","linked-reader","linked-reader")).code());
         assertTrue(management.valid(linked));
         assertThrows(ApiException.class, () -> management.delete(actor,"ADMIN",actor.username(),actor.username()));
-        var owner = accounts.register(new Accounts.Register("linked-owner","owner-pass42","保留店铺","linked-owner"));
-        assertEquals("ACCOUNT_HAS_SHOP", assertThrows(ApiException.class, () -> management.delete(actor,"OWNER",owner.username(),owner.username())).code());
     }
     private Accounts.Viewer admin(String name) {
         admins.provision(name, "admin-test-pass42");
@@ -95,15 +82,29 @@ class AccountManagementTest {
         var result = mvc.perform(get("/api/v1/auth/csrf").session(session)).andReturn();
         return ((CsrfToken) result.getRequest().getAttribute(CsrfToken.class.getName())).getToken();
     }
+    @Test void retiredMerchantSessionsExpireAndRemovedApisCannotBeUsed() throws Exception {
+        var mvc = mvc();
+        var legacy = new Accounts.Viewer(1, null, "legacy-owner", "OWNER");
+        var expired = mvc.perform(get("/api/v1/auth/me").session(session(legacy))).andReturn().getResponse();
+        assertEquals(401, expired.getStatus());
+        assertTrue(expired.getContentAsString().contains("ACCOUNT_SESSION_EXPIRED"));
+        assertTrue(mvc.perform(get("/api/v1/public/campus/services")).andReturn().getResponse().getStatus() >= 400);
+        var anonymous = new MockHttpSession();
+        assertTrue(mvc.perform(post("/api/v1/auth/register").session(anonymous)
+                .header("X-CSRF-TOKEN", csrf(mvc, anonymous)).contentType("application/json")
+                .content("{\"username\":\"retired-owner\",\"password\":\"test-pass42\"}"))
+                .andReturn().getResponse().getStatus() >= 400);
+    }
     @Test void roleNamespacesPaginationAndAdminOnlyWrites() throws Exception {
         var admin = admin("list-admin");
         var reader = readers.register(new Accounts.Credentials("shared-name", "reader-test-pass42"));
-        var owner = accounts.register(new Accounts.Register("shared-name", "owner-test-pass42", "同名商家", "account-shared"));
+        var sameNameAdmin = admin("shared-name");
+        var otherReader = readers.register(new Accounts.Credentials("other-reader", "reader-test-pass42"));
         var rows = management.list("SHARED-NAME", "", null, 1);
         assertEquals(2, rows.total());
-        assertEquals(List.of("OWNER", "READER"), rows.items().stream().map(AccountManagement.Row::role).toList());
+        assertEquals(List.of("ADMIN", "READER"), rows.items().stream().map(AccountManagement.Row::role).toList());
         management.status(admin, "READER", "shared-name", false);
-        assertTrue(management.valid(owner));
+        assertTrue(management.valid(sameNameAdmin));
         assertFalse(management.valid(reader));
         assertEquals(1, management.list("shared-name", "READER", false, 1).total());
         assertThrows(ApiException.class, () -> management.status(admin, "HACK", "shared-name", true));
@@ -113,16 +114,16 @@ class AccountManagementTest {
         assertEquals(1, management.list("paged-reader-", "READER", null, 2).items().size());
         var mvc = mvc();
         assertEquals(401, mvc.perform(get("/api/v1/admin/accounts")).andReturn().getResponse().getStatus());
-        assertEquals(403, mvc.perform(get("/api/v1/admin/accounts").session(session(owner))).andReturn().getResponse().getStatus());
+        assertEquals(403, mvc.perform(get("/api/v1/admin/accounts").session(session(otherReader))).andReturn().getResponse().getStatus());
         var s = session(admin);
         var response = mvc.perform(get("/api/v1/admin/accounts?q=shared-name").session(s)).andReturn().getResponse();
         assertEquals(200, response.getStatus());
         assertFalse(response.getContentAsString().contains("password"));
         assertEquals(403, mvc.perform(put("/api/v1/admin/accounts/READER/shared-name/status").session(s)
                 .contentType("application/json").content("{\"enabled\":true}")).andReturn().getResponse().getStatus());
-        var ownerSession = session(owner);
-        assertEquals(403, mvc.perform(put("/api/v1/admin/accounts/READER/shared-name/status").session(ownerSession)
-                .header("X-CSRF-TOKEN", csrf(mvc, ownerSession)).contentType("application/json").content("{\"enabled\":true}"))
+        var readerSession = session(otherReader);
+        assertEquals(403, mvc.perform(put("/api/v1/admin/accounts/READER/shared-name/status").session(readerSession)
+                .header("X-CSRF-TOKEN", csrf(mvc, readerSession)).contentType("application/json").content("{\"enabled\":true}"))
                 .andReturn().getResponse().getStatus());
         assertEquals(204, mvc.perform(put("/api/v1/admin/accounts/READER/shared-name/status").session(s)
                 .header("X-CSRF-TOKEN", csrf(mvc, s)).contentType("application/json").content("{\"enabled\":true}"))
@@ -165,23 +166,6 @@ class AccountManagementTest {
         admins.provision(admin.username(), "admin-test-pass42");
         assertThrows(ApiException.class, () -> admins.login(new Accounts.Credentials(admin.username(), "admin-test-pass42")));
         assertTrue(management.valid(admins.login(new Accounts.Credentials(admin.username(), "changed-test-pass42"))));
-    }
-    @Test void merchantAndEmployeeCredentialsAlsoExpireTheirSessions() throws Exception {
-        var admin = admin("staff-admin");
-        var owner = accounts.register(new Accounts.Register("credential-owner", "owner-test-pass42", "账号测试商家", "credentials-shop"));
-        long employee = db.sql("insert into employee(shop_id, name) values (?, '测试员工') returning id").param(owner.shopId()).query(Long.class).single();
-        var invitation = accounts.invite(owner.shopId(), employee);
-        var staff = accounts.accept(new Accounts.Accept(invitation.token(), "credential-staff", "staff-test-pass42"));
-        var mvc = mvc(); var oldOwner = session(owner); var oldStaff = session(staff);
-        management.status(admin, "EMPLOYEE", staff.username(), false);
-        assertEquals(401, mvc.perform(get("/api/v1/employee/bookings").session(oldStaff)).andReturn().getResponse().getStatus());
-        assertEquals("ACCOUNT_DISABLED", assertThrows(ApiException.class, () -> accounts.login(new Accounts.Credentials(staff.username(), "staff-test-pass42"))).code());
-        management.status(admin, "EMPLOYEE", staff.username(), true);
-        assertTrue(management.valid(accounts.login(new Accounts.Credentials(staff.username(), "staff-test-pass42"))));
-        management.resetPassword(admin, "OWNER", owner.username(), "new-owner-test42");
-        assertEquals(401, mvc.perform(get("/api/v1/owner/services").session(oldOwner)).andReturn().getResponse().getStatus());
-        assertThrows(ApiException.class, () -> accounts.login(new Accounts.Credentials(owner.username(), "owner-test-pass42")));
-        assertTrue(management.valid(accounts.login(new Accounts.Credentials(owner.username(), "new-owner-test42"))));
     }
     @Test void atLeastOneAdminSurvivesAccountStatusChanges() {
         var first = admin("guard-first"); var second = admin("guard-second");

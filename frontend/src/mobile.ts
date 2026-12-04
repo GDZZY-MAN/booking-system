@@ -1,8 +1,9 @@
-import { onMounted, onUnmounted, ref, type Ref } from 'vue'
+import { onMounted, onUnmounted, ref, watch, type Ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 
 export function useMobile() {
-  const mobile = ref(window.matchMedia('(max-width: 760px)').matches)
   const media = window.matchMedia('(max-width: 760px)')
+  const mobile = ref(media.matches)
   const update = () => { mobile.value = media.matches }
   onMounted(() => media.addEventListener('change', update))
   onUnmounted(() => media.removeEventListener('change', update))
@@ -12,6 +13,28 @@ export function useMobile() {
 export function useBookingSteps() {
   const mobile = useMobile()
   const step = ref(1)
+  const route = useRoute()
+  const router = useRouter()
+  const path = route.path
+  watch(() => route.query.bookingStep, value => {
+    if (route.path === path && mobile.value) step.value = value === 'seats' ? 2 : 1
+  })
+  watch(step, value => {
+    if (!mobile.value || route.path !== path) return
+    const inSeats = route.query.bookingStep === 'seats'
+    if ((value === 2) === inSeats) return
+    const query = { ...route.query }
+    if (value === 2) {
+      query.bookingStep = 'seats'
+      void router.push({ path, query, hash: route.hash })
+    } else {
+      delete query.bookingStep
+      const previous = router.options.history.state.back
+      const target = router.resolve({ path, query, hash: route.hash }).fullPath
+      if (previous === target) router.back()
+      else void router.replace({ path, query, hash: route.hash })
+    }
+  })
   function back() {
     if (!mobile.value || step.value !== 2) return false
     step.value = 1

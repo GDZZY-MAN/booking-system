@@ -22,18 +22,11 @@ async function fixture(width,role='READER',theme='purple'){
  if(req.method()==='POST'){const body=req.postDataJSON();sends.push(body);messages.push({id:messages.length+1,body:body.body,mine:true,createdAt:slot.startsAt});return ok(messages.at(-1))}return ok(messages)
  }
  if(path==='/reader/social/chats/chat/seen')return ok({})
- if(path==='/reader/service-notices')return ok([{id:1,body:'服务预约提醒',seen:true,createdAt:slot.startsAt}])
  if(path==='/reader/groups/notifications')return ok([{id:1,groupId:'fixture',body:'组队通知',seen:true,createdAt:slot.startsAt}])
  if(path.startsWith('/reader/study/profile'))return ok({publicId:'reader',nickname:'同学',goals:[],venueSlugs:[],discoverable:false,weekStart:'2030-06-03',dayStart:480,dayEnd:1320,busy:[]})
- if(['/reader/social/reminders','/reader/social/sent-reminders','/reader/reservations','/reader/groups','/reader/study/arrangements','/reader/queues','/reader/service-bookings','/reader/service-progress'].includes(path))return ok([])
+ if(['/reader/social/reminders','/reader/social/sent-reminders','/reader/reservations','/reader/groups','/reader/study/arrangements'].includes(path))return ok([])
  if(path==='/public/libraries')return ok([venue])
- if(path==='/public/campus/services')return ok([])
  if(path==='/public/libraries/fixture')return ok(venue)
- if(path==='/public/fixture')return ok({id:1,name:'小帅小美补习店',description:'线上补习',services:[{id:1,name:'补习',durationMinutes:60,priceMode:'FIXED',priceCents:10000}]})
- if(path.endsWith('/branding'))return ok({theme:'forest',address:'线上',businessNote:'',bookingNote:'选择服务后继续选择时间。',cover:'',logo:''})
- if(path.endsWith('/employees'))return ok([{id:1,name:'老师'}])
- if(path.endsWith('/slots'))return ok([slot])
- if(path.endsWith('/reviews'))return ok([])
  return r.fulfill({status:404,json:{message:'模拟页面暂无数据'}})
  })
  const page=await context.newPage();page.setDefaultTimeout(10000);page.on('pageerror',e=>errors.push(e.message))
@@ -68,18 +61,18 @@ try{
  assert.equal(await page.locator('.mobile-bottom-nav').isVisible(),false)
  const keyboardCompose=await page.locator('.chat-compose').boundingBox();assert(keyboardCompose.y+keyboardCompose.height<=544+1,'composer covered by keyboard')
  await page.getByLabel('聊天消息',{exact:true}).blur();await page.evaluate(()=>{delete visualViewport.height;delete visualViewport.offsetTop;visualViewport.dispatchEvent(new Event('resize'))});await anchored(page)
- for(const [path,current] of [['/reader/timetable','/reader'],['/reader/study','/reader/study'],['/reader/groups/missing','/reader/study'],['/reader/recruitments/missing','/reader/study'],['/library/fixture','/libraries'],['/library/fixture/social','/libraries'],['/s/fixture','/services'],['/queue/missing','/services']]){
+ for(const [path,current] of [['/reader/timetable','/reader'],['/reader/study','/reader/study'],['/reader/groups/missing','/reader/study'],['/reader/recruitments/missing','/reader/study'],['/library/fixture','/libraries'],['/library/fixture/social','/libraries']]){
  await page.goto(origin+path);await page.locator('main').waitFor();const n=await anchored(page);assert.equal(await page.locator('.mobile-bottom-nav [aria-current="page"]').getAttribute('href'),current)
- if(path==='/s/fixture'||path==='/library/fixture'){
+ if(path==='/library/fixture'){
  await page.locator('.mobile-booking-bar').waitFor();const b=await page.locator('.mobile-booking-bar').boundingBox();assert(b.y+b.height<=n.y+1,'booking bar overlaps navigation')
  }
  await page.evaluate(()=>{const spacer=document.createElement('div');spacer.style.height='1600px';document.querySelector('main').append(spacer);scrollTo(0,1600)});await anchored(page)
  }
- console.log(`PASS ${width}: chat layout, sending, options, long history, keyboard simulation, subpage navigation and booking bars`)
+ console.log(`PASS ${width}: chat layout, sending, options, long history, keyboard simulation and subpage navigation`)
  await f.context.close()
  }
  const guest=await fixture(390,null);for(const path of ['/welcome','/reader/login','/reader/register']){await guest.page.goto(origin+path);await guest.page.locator('main:visible').waitFor();assert.equal(await guest.page.locator('.mobile-bottom-nav').count(),0)}await guest.context.close()
- const owner=await fixture(390,'OWNER');await owner.page.goto(origin+'/services');await owner.page.locator('main').waitFor();assert.equal(await owner.page.locator('.mobile-bottom-nav').count(),0);await owner.context.close()
+ const admin=await fixture(390,'ADMIN');await admin.page.goto(origin+'/admin');await admin.page.locator('main').waitFor();assert.equal(await admin.page.locator('.mobile-bottom-nav').count(),0);await admin.context.close()
  const desktop=await fixture(1440);await desktop.page.goto(origin+'/reader/messages?chat=chat');await desktop.page.locator('.chat-bubble').nth(1).waitFor();assert(await desktop.page.locator('.conversation-heading').isVisible());assert.equal(await desktop.page.locator('.mobile-bottom-nav').isVisible(),false);await desktop.context.close()
- assert.deepEqual(errors,[]);console.log('PASS: auth/intro/merchant exclusions, desktop chat, no page errors. Keyboard check is simulated, not an iOS device test.')
+ assert.deepEqual(errors,[]);console.log('PASS: student/admin chat navigation, desktop chat and no page errors. Keyboard check is simulated, not an iOS device test.')
 }finally{await browser.close()}

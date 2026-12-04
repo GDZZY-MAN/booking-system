@@ -178,7 +178,7 @@ async function save() {
           </button>
         </div>
       </div>
-      <p v-if="!validFirst || !validSize" class="notice error">请检查起始编号和排座尺寸（最多 20 排、每排 12 座）。</p>
+      <p v-if="!validFirst || !validSize" class="notice error">起始编号或排座尺寸有误，最多 20 排、每排 12 座。</p>
       <p v-if="conflicts.length" class="notice error" role="alert">有 {{ conflicts.length }} 个格子需要调整。第 {{ conflicts[0].row }} 排第 {{ conflicts[0].col }} 列：{{ conflicts[0].conflict }}。</p>
       <p v-if="startCell && !area.trim()" class="notice" role="status">请先填写区域名称，才能保存预览中的座位。</p>
       <div class="actions"><button class="button button-dark" :disabled="!canSave && !changedCount">{{ changedCount ? '保存 ' + changedCount + ' 处布局修改' : '保存布局（' + seatsToAdd.length + ' 个座位）' }}</button>

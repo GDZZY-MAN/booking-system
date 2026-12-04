@@ -46,7 +46,7 @@ html[data-theme] .lumen-button-glass { background: transparent; color: var(--her
 html[data-theme] .lumen-button:hover { box-shadow: none; transform: none; filter: brightness(.98); }
 html[data-theme] .home-content { margin-top: 0; padding-top: 0; }
 html[data-theme] .lumen-section-heading { margin-block: 30px 20px; }
-html[data-theme] .home-portals { grid-template-columns: minmax(0,2fr) repeat(2,minmax(0,1fr)); gap: 18px; }
+html[data-theme] .home-portals { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 18px; }
 html[data-theme] .home-portal { padding: 24px; min-height: 205px; border-radius: 16px; background: var(--white); color: var(--ink); box-shadow: none; }
 html[data-theme] .home-portal:hover { border-color: var(--line2); box-shadow: none; }
 html[data-theme] .lumen-tile-icon { background: transparent; color: var(--accent); width: 32px; height: 32px; border-radius: 0; }
@@ -56,8 +56,6 @@ html[data-theme] .home-portal .portal-chevron { display: none; }
 html[data-theme] .home-portal>p { margin-block: 14px 20px; line-height: 1.7; }
 html[data-theme] .home-portal-action { display: flex; align-items: center; gap: 9px; color: var(--action-soft-fg); padding-top: 0; margin-top: auto; }
 html[data-theme] .home-portal-action svg { width: 16px; height: 16px; }
-html[data-theme] .home-portal--partners { min-height: 90px; display: grid; grid-template-columns: auto 1fr auto; gap: 24px; padding: 22px 26px; }
-html[data-theme] .home-portal--partners>p, html[data-theme] .home-portal--partners .home-portal-action { margin: 0; }
 html[data-theme] .home-footer { margin-top: 32px; }
 
 /* Inner pages: time and task information lead; auxiliary tools stay quiet. */
@@ -109,8 +107,7 @@ html[data-theme] .welcome-page .appearance-picker .action-menu-content { color: 
   html[data-theme] .campus-nav { order: 3; width: 100%; justify-content: center; padding-bottom: 8px; }
   html[data-theme] .lumen-hero-inner { gap: 12px; min-height: 390px; }
   html[data-theme] .lumen-hero h1 { font-size: 43px; }
-  html[data-theme] .home-portals { grid-template-columns: repeat(2,minmax(0,1fr)); }
-  html[data-theme] .home-portal--space { grid-column: 1/-1; min-height: 170px; }
+  html[data-theme] .home-portals { grid-template-columns: repeat(3,minmax(0,1fr)); }
 }
 @media(max-width:760px) {
   html[data-theme] .mobile-page-title .back-button { width: 44px; min-width: 44px; min-height: 44px; padding: 0; font-size: 0; gap: 0; background: transparent; border: 0; }
@@ -121,12 +118,10 @@ html[data-theme] .welcome-page .appearance-picker .action-menu-content { color: 
   html[data-theme] .lumen-hero-copy>.lumen-access-note { font-size: 11px; }
   html[data-theme] .lumen-button { min-height: 44px; padding: 11px 16px; font-size: 13px; }
   html[data-theme] .home-portals { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
-  html[data-theme] .home-portal, html[data-theme] .home-portal--partners { display: flex; flex-direction: column; grid-column: auto; min-height: 195px; padding: 17px 14px; gap: 0; }
+  html[data-theme] .home-portal, html[data-theme] .home-portal--study { display: flex; flex-direction: column; grid-column: auto; min-height: 195px; padding: 17px 14px; gap: 0; }
   html[data-theme] .home-portal h2 { font-size: 19px; }
-  html[data-theme] .home-portal>p, html[data-theme] .home-portal--partners>p { font-size: 13px; margin-block: 11px 15px; }
-  html[data-theme] .home-portal--partners .home-portal-action { margin-top: auto; }
-  html[data-theme] .home-portal--agenda { order: 4; }
-  html[data-theme] .home-portal--partners { order: 3; }
+  html[data-theme] .home-portal>p, html[data-theme] .home-portal--study>p { font-size: 13px; margin-block: 11px 15px; }
+  html[data-theme] .home-portal--study .home-portal-action { margin-top: auto; }
   html[data-theme] .lumen-section-heading { margin-block: 23px 16px; }
   html[data-theme] .mobile-bottom-nav, html[data-theme] .mobile-booking-bar { background: var(--white); }
   html[data-theme] .mobile-bottom-nav a[aria-current] { color: var(--accent); background: transparent; }
@@ -136,7 +131,7 @@ html[data-theme] .welcome-page .appearance-picker .action-menu-content { color: 
 }
 @media(max-width:359px) {
   html[data-theme] .home-portals { grid-template-columns: 1fr; }
-  html[data-theme] .home-portal, html[data-theme] .home-portal--partners { min-height: 160px; }
+  html[data-theme] .home-portal, html[data-theme] .home-portal--study { min-height: 160px; }
   html[data-theme] .home-portal-heading { flex-wrap: nowrap; }
   html[data-theme] .home-portal-heading>h2 { width: auto; }
 }

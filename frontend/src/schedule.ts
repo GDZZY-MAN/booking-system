@@ -1,7 +1,7 @@
 import type { StudyProfile } from './study'
 
-export type AgendaKind = 'seat' | 'service' | 'activity' | 'course' | 'personal'
-export const agendaLabels: Record<AgendaKind, string> = { seat: '座位预约', service: '服务预约', activity: '组队活动', course: '课程', personal: '私人安排' }
+export type AgendaKind = 'seat' | 'activity' | 'course' | 'personal'
+export const agendaLabels: Record<AgendaKind, string> = { seat: '座位预约', activity: '组队活动', course: '课程', personal: '私人安排' }
 export function weekDates(week: string) {
   return Array.from({ length: 7 }, (_, i) => new Date(Date.parse(week + 'T00:00:00Z') + i * 86400000).toISOString().slice(0, 10))
 }

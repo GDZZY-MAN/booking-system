@@ -394,7 +394,7 @@ select {
 }
 .home-portals {
   display: grid;
-  grid-template-columns: 6fr 3fr 3fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 18px;
 }
 .home-portal {
@@ -529,14 +529,6 @@ select {
   height: 15px;
   color: var(--theme-tint-9992ae, var(--night-accent, #9992ae));
 }
- .home-portal--partners {
-  grid-column: 1/-1; display: grid; grid-template-columns: auto 1fr auto;
-  align-items: center; gap: 28px; padding: 24px 28px; background: var(--white); color: var(--ink);
-}
-.home-portal--partners>p { margin: 0; color: var(--muted); max-width: none; }
-.home-portal--partners .portal-chevron { display: none; }
-.home-portal--partners .home-portal-action { display:flex; align-items:center; gap:10px; margin:0; padding:0; white-space:nowrap; }
-.home-portal--partners .home-portal-action svg { width:18px; height:18px; }
 .lumen-help {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1187,7 +1179,7 @@ select {
   }
   .home-portals {
     gap: 14px;
-    grid-template-columns: 5fr 3.5fr 3.5fr;
+    grid-template-columns: repeat(3,minmax(0,1fr));
   }
   .home-portal {
     padding: 20px;
@@ -1241,7 +1233,7 @@ select {
     background: var(--night-panel, #fffffff5);
     border-top: 1px solid var(--line);
     box-shadow: none;
-    grid-template-columns: repeat(5,minmax(0,1fr));
+    grid-template-columns: repeat(4,minmax(0,1fr));
   }
   .mobile-bottom-nav a {
     font-size: 11px;
@@ -1374,7 +1366,7 @@ select {
   .lumen-mini-map,.lumen-agenda-preview {
     display: none;
   }
-  .home-portal--partners {
+  .home-portal--study {
     grid-column: auto;
     display: flex;
     background: var(--night-panel, white);
@@ -1386,18 +1378,18 @@ select {
   .home-portal--agenda {
     order: 4;
   }
-  .home-portal--partners>p {
+  .home-portal--study>p {
     margin: 11px 0 15px;
     color: var(--muted);
   }
-  .home-portal--partners .lumen-tile-icon {
+  .home-portal--study .lumen-tile-icon {
     background: var(--violetSoft);
     color: var(--violet);
   }
-  .home-portal--partners .portal-chevron {
+  .home-portal--study .portal-chevron {
     display: block;
   }
-  .home-portal--partners .home-portal-action {
+  .home-portal--study .home-portal-action {
     margin-top:auto;
     background: none;
     border: 0;

@@ -1,7 +1,6 @@
 package cn.shopbooking.shop;
 
 import cn.shopbooking.account.Accounts.Viewer;
-import cn.shopbooking.booking.Bookings;
 import cn.shopbooking.library.*;
 import java.time.LocalDate;
 import java.util.List;
@@ -18,36 +17,19 @@ public class PlatformController {
     private final ShopService shops;
     private final Libraries libraries;
     private final Campus campus;
-    private final Bookings bookings;
     private final SeatReservations reservations;
     private final SeatLifecycle lifecycle;
     public PlatformController(PlatformOperations platform, ShopService shops, Libraries libraries, Campus campus,
-                              Bookings bookings, SeatReservations reservations, SeatLifecycle lifecycle) {
+                              SeatReservations reservations, SeatLifecycle lifecycle) {
         this.platform = platform; this.shops = shops; this.libraries = libraries; this.campus = campus;
-        this.bookings = bookings; this.reservations = reservations; this.lifecycle = lifecycle;
+        this.reservations = reservations; this.lifecycle = lifecycle;
     }
     @GetMapping("/overview") public PlatformOperations.Summary overview() { return platform.summary(lifecycle.now()); }
-    @GetMapping("/merchants/{id}/setup") public PlatformOperations.MerchantSetup setup(@PathVariable long id) {
-        return platform.merchantSetup(id);
-    }
     @GetMapping("/venues/{id}/cover") public PlatformOperations.Cover cover(@PathVariable long id) {
         return platform.cover(id);
     }
     @PutMapping("/venues/{id}/cover") public PlatformOperations.Cover cover(@PathVariable long id, @RequestBody PlatformOperations.Cover input) {
         return platform.saveCover(id, input);
-    }
-    @GetMapping("/merchants") public List<PlatformOperations.Merchant> merchants() { return platform.merchants(); }
-    @DeleteMapping("/merchants/{id}") @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void archiveMerchant(@PathVariable long id, @AuthenticationPrincipal Viewer viewer) { platform.archiveMerchant(id, viewer.username()); }
-    @PostMapping("/merchants/{id}/restore") @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void restoreMerchant(@PathVariable long id, @AuthenticationPrincipal Viewer viewer) { platform.restoreMerchant(id, viewer.username()); }
-    @PostMapping("/merchants/{id}/decision")
-    public ShopService.Shop decision(@PathVariable long id, @AuthenticationPrincipal Viewer viewer, @RequestBody PlatformOperations.Decision input) {
-        return platform.decide(id, viewer.username(), input);
-    }
-    @GetMapping("/merchants/{id}/bookings")
-    public List<Bookings.Order> orders(@PathVariable long id, @RequestParam(required = false) LocalDate from, @RequestParam(required = false) LocalDate through) {
-        platform.requireMerchant(id); return bookings.list(id, null, from, through);
     }
     @GetMapping("/venues") public List<PlatformOperations.Venue> venues(@RequestParam(defaultValue = "false") boolean archived) {
         return platform.venues(archived);

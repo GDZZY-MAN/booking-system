@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { quietLevels, spaceTypes } from '../campus'
-import { useRoute, useRouter } from 'vue-router'
+import { onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import { saveDraft, takeDraft } from '../bookingDraft'
 import { ApiError, api, dayOf, message, newRequestKey, timeRange, today, type Slot, type Viewer } from '../api'
 import { reservationStatus, type Seat, type SeatReservation, type Venue } from '../library'
@@ -10,6 +10,7 @@ import SeatMap from '../components/SeatMap.vue'
 import GdouReference from '../components/GdouReference.vue'
 import MobileSteps from '../components/MobileSteps.vue'
 import MobileBookingBar from '../components/MobileBookingBar.vue'
+import MobileBookingTime from '../components/MobileBookingTime.vue'
 import { useBookingSteps } from '../mobile'
 
 const props = defineProps<{ slug: string }>()
@@ -35,6 +36,7 @@ const loadingSeats = ref(false)
 const submitting = ref(false)
 const error = ref('')
 const slotsError = ref('')
+const findingDate = ref(false), nextDateMessage = ref('')
 const seatsError = ref('')
 const actionError = ref('')
 const activeReservationError = ref(false)
@@ -45,8 +47,19 @@ watch(displayedSeats, rows => { if (!rows.some(seat => seat.id === selected.valu
 
 const chosenSeat = computed(() => seats.value.find(row => row.id === selected.value))
 const chosenSlot = computed(() => slots.value.find(slot => slot.startsAt === start.value))
+onBeforeRouteUpdate(to => {
+  if (mobile.value && to.query.bookingStep === 'seats' && !loading.value && !chosenSlot.value) return false
+})
+function chooseDate(value: string) {
+  date.value = value
+  void loadSlots()
+}
+function chooseTime(value: string) {
+  start.value = value
+  void loadSeats()
+}
 function login() {
-  saveDraft({ path: route.path, date: date.value, startsAt: start.value, seatId: selected.value })
+  saveDraft({ path: route.path, date: date.value, startsAt: start.value, seatId: selected.value, venueName: venue.value?.name, seatLabel: chosenSeat.value?.label, endsAt: chosenSlot.value?.endsAt })
   void router.push({ path: '/reader/login', query: { next: route.path } })
 }
 async function load() {
@@ -70,9 +83,42 @@ async function load() {
     }
   }
   catch (issue) { error.value = message(issue) }
-  finally { loading.value = false }
+  finally {
+    if (mobile.value && step.value === 1 && route.query.bookingStep === 'seats') {
+      const query = { ...route.query }
+      delete query.bookingStep
+      await router.replace({ path: route.path, query, hash: route.hash })
+    }
+    loading.value = false
+  }
+}
+async function findNextDate() {
+  if (findingDate.value) return
+  const version = ++slotVersion
+  findingDate.value = true
+  nextDateMessage.value = ''
+  try {
+    for (let offset = 0; offset < 7; offset++) {
+      const candidate = today(offset)
+      if (candidate <= date.value) continue
+      const result = await api<Slot[]>(path + '/slots?date=' + candidate)
+      if (version !== slotVersion) return
+      if (result.length) {
+        date.value = candidate
+        slots.value = result
+        start.value = ''
+        selected.value = 0
+        seats.value = []
+        return
+      }
+    }
+    nextDateMessage.value = '未来 7 天内暂无后续可约时段，请稍后再查看。'
+  } catch (issue) {
+    if (version === slotVersion) nextDateMessage.value = message(issue)
+  } finally { findingDate.value = false }
 }
 async function loadSlots() {
+  nextDateMessage.value = ''
   actionError.value = ''; activeReservationError.value = false
   step.value = 1
   const version = ++slotVersion
@@ -159,14 +205,19 @@ void load()
           <MobileSteps :step="step" :labels="['日期与时段', '选座与确认']" :ready="!!chosenSlot && !loadingSlots && !loadingSeats" @change="step = $event" />
           <fieldset class="form-stack" :disabled="submitting">
             <div class="form-stack booking-first-step">
+            <MobileBookingTime v-if="mobile" :date="date" :start="start" :slots="slots" :loading="loadingSlots" :error="slotsError"
+               :finding-date="findingDate" :next-date-message="nextDateMessage" @next-date="findNextDate"
+              @date-change="chooseDate" @slot-change="chooseTime" @retry="loadSlots" />
+            <template v-else>
             <label>预约日期<input v-model="date" type="date" required :min="today()" :max="today(6)" @change="loadSlots" /></label>
             <p v-if="loadingSlots" role="status">正在加载时段…</p>
             <p v-else-if="slotsError" class="notice error" role="alert">{{ slotsError }} <button class="text-button" @click="loadSlots">重试</button></p>
-            <p v-else-if="!slots.length" class="notice">当天可约时段已结束，请换一天。</p>
+            <div v-else-if="!slots.length" class="notice"><p>当天暂无可约时段，请换一天。</p><button v-if="date < today(6)" type="button" class="text-button" :disabled="findingDate" @click="findNextDate">{{ findingDate ? '正在查找…' : '查看下一个可约日期' }}</button><p v-if="nextDateMessage" role="status">{{ nextDateMessage }}</p></div>
             <label v-else>预约时段（北京时间）
               <select v-model="start" @change="loadSeats"><option value="" disabled>请选择时段</option>
                 <option v-for="slot in slots" :key="slot.startsAt" :value="slot.startsAt">{{ timeRange(slot) }}</option></select>
             </label>
+            </template>
             </div>
             <div class="mobile-only booking-time-summary booking-second-step">
               <p>{{ date }}<br /><strong v-if="chosenSlot">{{ timeRange(chosenSlot) }} · 北京时间</strong></p>
@@ -196,7 +247,7 @@ void load()
           <p class="muted">北京时间 · 按预约时段使用，无需签到。开始前可取消，使用中可提前结束。</p>
           <details class="compact-details"><summary>预约规则与场所须知</summary>
             <p v-if="venue.rules" class="preserve-lines">{{ venue.rules }}</p>
-            <ul class="library-rules"><li>每位读者同时保留一笔有效预约，可提前 7 天选座。</li>
+            <ul class="library-rules"><li>每人同时只保留 1 个预约，可提前 7 天选座。</li>
               <li>时段结束后自动释放座位，请及时带走个人物品。</li></ul></details>
           <section v-if="chosenSeat && chosenSlot" class="booking-summary" aria-live="polite"><h3>确认预约信息</h3>
             <strong>{{ venue.name }} · {{ chosenSeat.label }}</strong><p>{{ chosenSeat.area }} · {{ date }} · {{ timeRange(chosenSlot) }}</p>
@@ -212,7 +263,7 @@ void load()
         </aside>
       </div>
       <MobileBookingBar v-if="!receipt" :title="step === 1 ? chosenSlot ? date : '先选择预约时间' : chosenSeat ? chosenSeat.label + ' · ' + chosenSeat.area : '请选择一个可预约座位'"
-        :detail="chosenSlot ? timeRange(chosenSlot) + '（北京时间）' : '选择日期和时段后继续选座'"
+        :detail="chosenSlot ? date + ' · ' + timeRange(chosenSlot) + '（北京时间）' : '选择日期和时段后继续选座'"
         :label="step === 1 ? '下一步 · 选座' : viewer?.role === 'READER' ? '确认预约' : '登录后预约'"
         :disabled="step === 1 ? !chosenSlot || loadingSlots || loadingSeats : !selected || loadingSeats"
         :busy="submitting" :error="actionError" @action="step === 1 ? step = 2 : submit()" />

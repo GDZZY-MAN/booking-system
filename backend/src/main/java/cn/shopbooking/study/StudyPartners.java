@@ -23,10 +23,8 @@ public class StudyPartners {
     private final JdbcClient db;
     private final SeatLifecycle clock;
     private final ReaderSocial social;
-    private final cn.shopbooking.booking.MerchantFlow merchantFlow;
     static final ZoneId ZONE = ZoneId.of("Asia/Shanghai");
-    public StudyPartners(JdbcClient db, SeatLifecycle clock, ReaderSocial social,cn.shopbooking.booking.MerchantFlow merchantFlow) {
-        this.merchantFlow=merchantFlow;
+    public StudyPartners(JdbcClient db, SeatLifecycle clock, ReaderSocial social) {
         this.db = db; this.clock = clock; this.social = social;
     }
     public LocalDate week() { return clock.now().atZoneSameInstant(ZONE).toLocalDate().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)); }
@@ -131,7 +129,6 @@ public class StudyPartners {
         }
         busy.addAll(db.sql("select starts_at,ends_at from seat_reservation where reader_id=? and status in ('RESERVED','ACTIVE') and (?::uuid is null or group_id is distinct from ?::uuid)")
                 .params(reader,excludingGroup,excludingGroup).query(TimeWindows.Window.class).list());
-        busy.addAll(merchantFlow.busyForReader(reader));
         busy.addAll(db.sql("""
                 select g.activity_start as starts_at,g.activity_end as ends_at from study_group g
                 join study_group_member m on m.group_id=g.id

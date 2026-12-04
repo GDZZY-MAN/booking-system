@@ -15,9 +15,7 @@ public class AccountManagement {
     public record Page(List<Row> items, long total, int page, int pageSize) {}
     private record State(boolean enabled, long authVersion) {}
     private static final String ACCOUNTS = """
-            select a.username, a.role, a.enabled, s.name as shop_name
-            from account a join shop s on s.id = a.shop_id
-            union all select username, 'READER', enabled, '' from reader_account
+            select username, 'READER' as role, enabled, '' as shop_name from reader_account
             union all select username, 'ADMIN', enabled, '' from platform_admin
             """;
     private final JdbcClient db;
@@ -26,18 +24,19 @@ public class AccountManagement {
 
     private static String role(String value) {
         String role = value == null ? "" : value.toUpperCase(Locale.ROOT);
-        if (!List.of("ADMIN", "READER", "OWNER", "EMPLOYEE").contains(role)) throw ApiException.invalid("请选择有效的账号角色。");
+        if (!List.of("ADMIN", "READER").contains(role)) throw ApiException.invalid("请选择有效的账号角色。");
         return role;
     }
     private static String table(String role) {
-        return switch (role) { case "ADMIN" -> "platform_admin"; case "READER" -> "reader_account"; default -> "account"; };
+        return "ADMIN".equals(role) ? "platform_admin" : "reader_account";
     }
     // Identifiers only come from the role allowlist; usernames always use bound parameters.
     private static String target(String role) {
-        return table(role) + " where username = :username" + (List.of("OWNER", "EMPLOYEE").contains(role) ? " and role = :role" : "");
+        return table(role) + " where username = :username";
     }
 
     public boolean valid(Accounts.Viewer viewer) {
+        if (!List.of("ADMIN", "READER").contains(viewer.role())) return false;
         String role = role(viewer.role());
         return db.sql("select enabled, auth_version from " + target(role)).param("username", viewer.username()).param("role", role)
                 .query(State.class).optional().map(s -> s.enabled() && s.authVersion() == viewer.authVersion()).orElse(false);
@@ -86,7 +85,7 @@ public class AccountManagement {
             throw ApiException.conflict("LAST_ADMIN", "必须保留至少一个可用管理员账号。");
         }
         int changed = db.sql("update " + table(role) + " set enabled = :enabled, auth_version = auth_version + 1 where username = :username"
-                        + (List.of("OWNER", "EMPLOYEE").contains(role) ? " and role = :role" : "") + " and enabled <> :enabled")
+                        + " and enabled <> :enabled")
                 .param("enabled", enabled).param("username", username).param("role", role).update();
         if (changed > 0) event(actor.username(), role, username, enabled ? "ENABLE" : "DISABLE");
     }
@@ -111,8 +110,6 @@ public class AccountManagement {
         if ("ADMIN".equals(role) && db.sql("select enabled from platform_admin where username = ?").param(username).query(Boolean.class).single()
                 && db.sql("select count(*) from platform_admin where enabled").query(Long.class).single() <= 1)
             throw ApiException.conflict("LAST_ADMIN", "必须保留至少一个可用管理员账号。");
-        if ("OWNER".equals(role) && db.sql("select exists(select 1 from account a join shop s on s.id=a.shop_id where a.username=? and s.merchant_state <> 'DELETED')").param(username).query(Boolean.class).single())
-            throw ApiException.conflict("ACCOUNT_HAS_SHOP", "请先在商家管理中处理并删除关联店铺，再删除商家账号。");
         try {
             db.sql("delete from " + target(role)).param("username", username).param("role", role).update();
         } catch (org.springframework.dao.DataIntegrityViolationException issue) {
@@ -123,7 +120,7 @@ public class AccountManagement {
 
     private void writePassword(String role, String username, String hash) {
         db.sql("update " + table(role) + " set password_hash = :hash, auth_version = auth_version + 1 where username = :username"
-                        + (List.of("OWNER", "EMPLOYEE").contains(role) ? " and role = :role" : ""))
+                       )
                 .param("hash", hash).param("username", username).param("role", role).update();
     }
 

@@ -11,8 +11,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
-import org.springframework.security.authorization.AuthorizationDecision;
-import cn.shopbooking.shop.ShopService;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
 
 @Configuration
@@ -26,7 +24,7 @@ public class SecurityConfig {
     }
 
     @Bean
-    SecurityFilterChain security(HttpSecurity http, HttpSessionSecurityContextRepository repository, ShopService shops,
+    SecurityFilterChain security(HttpSecurity http, HttpSessionSecurityContextRepository repository,
                                 AccountManagement accounts) throws Exception {
         http.addFilterBefore(new AccountSessionFilter(accounts), AuthorizationFilter.class);
         http.securityContext(context -> context.securityContextRepository(repository))
@@ -42,21 +40,9 @@ public class SecurityConfig {
                 .authorizeHttpRequests(routes -> routes
                         .requestMatchers(HttpMethod.GET, "/actuator/health", "/api/v1/auth/csrf", "/api/v1/public/**")
                         .permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login",
-                                "/api/v1/auth/accept", "/api/v1/auth/reader/register", "/api/v1/auth/reader/login", "/api/v1/auth/admin/login").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/v1/public/*/bookings").hasRole("READER")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/reader/register", "/api/v1/auth/reader/login", "/api/v1/auth/admin/login").permitAll()
                         .requestMatchers("/api/v1/auth/me").authenticated()
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
-                        .requestMatchers("/api/v1/owner/**").access((authentication, context) -> {
-                            var principal = authentication.get().getPrincipal();
-                            return new AuthorizationDecision(principal instanceof Accounts.Viewer viewer
-                                    && "OWNER".equals(viewer.role()) && shops.isActiveMerchant(viewer.shopId()));
-                        })
-                        .requestMatchers("/api/v1/employee/**").access((authentication, context) -> {
-                            var principal = authentication.get().getPrincipal();
-                            return new AuthorizationDecision(principal instanceof Accounts.Viewer viewer
-                                    && "EMPLOYEE".equals(viewer.role()) && shops.isActiveMerchant(viewer.shopId()));
-                        })
                         .requestMatchers("/api/v1/reader/**").hasRole("READER")
                         .anyRequest().denyAll());
         return http.build();

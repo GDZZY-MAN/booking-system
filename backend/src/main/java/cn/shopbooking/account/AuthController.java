@@ -21,15 +21,13 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/auth")
 public class AuthController {
     public record Token(String token, String headerName) {}
-    private final Accounts accounts;
     private final Readers readers;
     private final PlatformAdmins admins;
     private final AccountManagement management;
     private final HttpSessionSecurityContextRepository repository;
 
-    public AuthController(Accounts accounts, Readers readers, PlatformAdmins admins, HttpSessionSecurityContextRepository repository,
+    public AuthController(Readers readers, PlatformAdmins admins, HttpSessionSecurityContextRepository repository,
                           AccountManagement management) {
-        this.accounts = accounts;
         this.readers = readers;
         this.admins = admins;
         this.management = management;
@@ -43,21 +41,6 @@ public class AuthController {
 
     @GetMapping("/me")
     public Viewer me(@AuthenticationPrincipal Viewer viewer) { return viewer; }
-
-    @PostMapping("/register")
-    public Viewer register(@RequestBody Accounts.Register input, HttpServletRequest request, HttpServletResponse response) {
-        return signIn(accounts.register(input), request, response);
-    }
-
-    @PostMapping("/login")
-    public Viewer login(@RequestBody Accounts.Credentials input, HttpServletRequest request, HttpServletResponse response) {
-        return signIn(accounts.login(input), request, response);
-    }
-
-    @PostMapping("/accept")
-    public Viewer accept(@RequestBody Accounts.Accept input, HttpServletRequest request, HttpServletResponse response) {
-        return signIn(accounts.accept(input), request, response);
-    }
 
     @PostMapping("/reader/register")
     public Viewer readerRegister(@RequestBody Accounts.Credentials input, HttpServletRequest request,

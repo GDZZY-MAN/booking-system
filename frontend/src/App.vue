@@ -10,7 +10,7 @@ import CloudTransition from './components/CloudTransition.vue'
 import { cloudTransition } from './cloudNavigation'
 const route = useRoute()
 const keyboardOffset = useMobileKeyboard()
-const readerArea = computed(() => ['/', '/welcome', '/libraries', '/services'].includes(route.path) || /^\/(reader(?:\/|$)|library\/|s\/|queue\/)/.test(route.path))
+const readerArea = computed(() => ['/', '/welcome', '/libraries'].includes(route.path) || /^\/(reader(?:\/|$)|library\/)/.test(route.path))
 const hasTabs = computed(() => (!session.value || session.value.role === 'READER') && readerArea.value
   && !['/welcome', '/reader/login', '/reader/register'].includes(route.path))
 

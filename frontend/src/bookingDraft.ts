@@ -4,15 +4,16 @@ interface Draft {
   date: string
   startsAt: string
   seatId?: number
-  serviceId?: number
-  employeeId?: number
+  venueName?: string
+  seatLabel?: string
+  endsAt?: string
 }
 
 export function saveDraft(draft: Draft) {
   try { sessionStorage.setItem(key, JSON.stringify(draft)) } catch { /* Storage may be disabled. */ }
 }
 
-function readDraft(): Draft | undefined {
+export function readDraft(): Draft | undefined {
   try { return JSON.parse(sessionStorage.getItem(key) || 'null') ?? undefined } catch { return undefined }
 }
 

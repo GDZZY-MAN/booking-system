@@ -6,13 +6,13 @@
 
 偏好保存在当前浏览器的 `campus-booking.theme`，适用于该浏览器访问的所有页面，并同步同源标签页。没有账号接口或数据库变更。无效偏好回到深紫；存储不可用时仍可切换，但刷新不会保留。
 
-`theme.ts` 提供主题状态与初始化，新增 `warm-purple` 和 `night-purple`，原四个标识及存储键保持兼容。`themes.css` 定义文字、表面、操作和首屏的语义颜色，并兼容原有 60 个颜色变量。`night-surfaces.css` 为旧样式的固定颜色提供夜景回退角色；原有日间值仍保留在声明中。`theme-layout.css` 统一页面结构、轻按钮、选中态及商家预览边界。
+`theme.ts` 提供主题状态与初始化，包含深紫、陶橙、靛蓝、黄油黄、暖白紫和夜景紫六种配色。`themes.css` 定义文字、表面、操作和首屏的语义颜色，`night-surfaces.css` 为夜景主题提供固定颜色回退，`theme-layout.css` 控制页面结构、按钮和选中态。
 
 主题切换不会重建页面或清空输入、当前时段和座位。`ThemePicker` / `ThemeOptions` 继续使用现有菜单关闭、焦点恢复和键盘行为。成功、警告、错误保持各自语义，夜景中仅调整亮度以保证可读。
 
-个人主题优先于公开服务预约页的店铺色；默认原版深紫仍沿用店铺色。工作台里的店铺手机预览始终使用自己的店铺配色，独立于六套个人外观。
+当前所有主要功能入口共用选定的个人主题。
 
-首页合并重复快捷入口，保留三个主功能卡和学习搭子横卡。桌面为 2:1:1，平板双列，360–760px 双列短卡，320–359px 单列。手机保留五项底部导航。首页与欢迎页共享独立图书馆素材，文字和操作仍为 Vue 组件，不将预览图直接充当网页。
+首页提供三个并列主功能卡，手机优先显示找座位和学习组队。手机主导航提供首页、找座位、学习组队和我的安排四个入口。首页与欢迎页共享独立图书馆素材，文字和操作仍为 Vue 组件，不将预览图直接充当网页。
 
 首页与欢迎页现使用 `frontend/public/images/reading-room-day.webp`（187864 字节）和 `reading-room-night.webp`（165182 字节），均为 1536×1024。主题配置的 `heroTone` 决定明暗：原版深紫、夜景紫用夜景，其余用日景。场景由 `scene-layout.css` 和共享组件裁切、渐隐，取消完整模型外壳；手机在操作区之后展示阅读室局部。首次欢迎页逻辑保持不变。素材与最终提示词见 [场景融合说明](scene-fusion.md)。
 
@@ -20,10 +20,8 @@
 
 ```text
 npm --prefix frontend run build
-node scripts/check-theme-switching.mjs
-node scripts/check-home-navigation.mjs
-node scripts/check-lumen-ui.mjs
+node scripts/check-campus-focus.mjs <专用测试站点>
 node scripts/check-scene-fusion.cjs
 ```
 
-主题检查覆盖六套外观、实际前景/背景对比度、首页和选座几何一致性、刷新/跨标签同步、表单与选座保留、1440/1024 桌面和平板、320/390 手机、商家编辑器独立预览、禁用存储及菜单键盘操作。主题截图在 `output/theme-switching/`；预约及工作台回归截图在 `output/lumen-ui/`。检查使用独立浏览器和模拟接口，不写入真实预约。
+主题切换在浏览器内保留表单与预约选择。`scripts/check-campus-focus.mjs` 会检查六套主题的首页布局和手机尺寸，并验证校园预约主流程。脚本仅写入隔离测试数据库。

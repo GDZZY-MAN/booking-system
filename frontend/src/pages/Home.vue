@@ -21,23 +21,22 @@ onMounted(() => {
 })
 onUnmounted(() => headerObserver?.disconnect())
 const portals = [
-  { to:'/libraries',title:'找座位',copy:'查看图书馆、自习室和研讨间，选择时段与座位。',icon:'seat',theme:'space',action:'查看座位' },
-  { to:'/services',title:'约服务',copy:'查看服务项目与价格，选择人员和可约时间。',icon:'shop',theme:'service',action:'查看服务' },
-  { to:'/reader',title:'我的安排',copy:'查看座位、服务预约、排队进度和组队活动。',icon:'calendar',theme:'agenda',action:'查看安排' },
-  { to:'/reader/study',title:'学习搭子',copy:'找学习同伴，查看共同空闲时间。',icon:'users',theme:'partners',action:'查找同伴' },
+  { to: '/reader/study', title: '一起学', copy: '拉上朋友，对齐课表，约个都有空的时间。', icon: 'users', theme: 'partners', action: '发起组队' },
+  { to: '/libraries', title: '去自习', copy: '选时段、选座位，先约好再出发。', icon: 'seat', theme: 'space', action: '马上约' },
+  { to: '/reader', title: '看安排', copy: '课表、预约、小组活动，都在这里。', icon: 'calendar', theme: 'agenda', action: '查看' },
 ]
 </script>
 <template>
   <div ref="home" class="lumen-home home-immersive" :class="{ 'home-immersive--night': nightScene }"><SiteHeader />
     <main id="main">
-      <MobileHome v-if="mobile" /><section class="lumen-hero desktop-only" aria-labelledby="home-title"><LibraryScene /><div class="lumen-shell lumen-hero-inner"><div class="lumen-hero-copy"><span class="lumen-eyebrow">时宜 · 校园预约平台</span><h1 id="home-title">校园空间<br /><span>与服务预约</span></h1><p>选择座位与服务时间，查看预约记录。</p><div class="lumen-hero-actions"><RouterLink to="/libraries" class="lumen-button lumen-button-light" @click.capture="requestCloud($event, '/', '/libraries')"><LumenIcon name="seat" />查看座位</RouterLink><RouterLink to="/reader" class="lumen-button lumen-button-glass" @click.capture="requestCloud($event, '/', '/reader')">我的预约</RouterLink></div><p class="lumen-access-note"><LumenIcon name="check" />无需登录即可浏览，提交预约时需登录。</p></div></div></section>
+      <MobileHome v-if="mobile" /><section class="lumen-hero desktop-only" aria-labelledby="home-title"><LibraryScene /><div class="lumen-shell lumen-hero-inner"><div class="lumen-hero-copy"><span class="lumen-eyebrow">时宜 · 校园学习协同预约平台</span><h1 id="home-title">约好学习时间<br /><span>一起找到座位</span></h1><p>邀请朋友，找到共同空闲，把学习安排到一起。</p><div class="lumen-hero-actions"><RouterLink to="/reader/study" class="lumen-button lumen-button-light" @click.capture="requestCloud($event, '/', '/reader/study')"><LumenIcon name="users" />一起学</RouterLink><RouterLink to="/libraries" class="lumen-button lumen-button-glass" @click.capture="requestCloud($event, '/', '/libraries')"><LumenIcon name="seat" />去自习</RouterLink></div><p class="lumen-access-note"><LumenIcon name="check" />无需登录即可浏览，提交预约时需登录。</p></div></div></section>
       <div class="home-content lumen-shell desktop-only">
-        <section class="lumen-home-section" aria-labelledby="portal-title"><div class="lumen-section-heading"><h2 id="portal-title">校园预约</h2><span class="mobile-only home-section-note">选择你需要的服务</span></div><div class="home-portals">
+        <section class="lumen-home-section" aria-labelledby="portal-title"><div class="lumen-section-heading"><h2 id="portal-title">开始安排</h2><span class="mobile-only home-section-note">选择你的学习安排</span></div><div class="home-portals">
           <RouterLink v-for="portal in portals" :key="portal.to" :to="portal.to" class="home-portal" :class="'home-portal--'+portal.theme" @click.capture="requestCloud($event, '/', portal.to)"><div class="home-portal-heading"><span class="lumen-tile-icon"><LumenIcon :name="portal.icon" /></span><h2>{{ portal.title }}</h2><LumenIcon class="portal-chevron" name="chevron" /></div><p>{{ portal.copy }}</p>
             <span class="home-portal-action" aria-hidden="true">{{ portal.action }}<LumenIcon name="chevron" /></span>
           </RouterLink>
         </div></section>
-        <footer class="home-footer"><span><b>时宜</b> 校园空间与服务预约</span><nav aria-label="平台入口"><RouterLink to="/register">商家入驻</RouterLink><RouterLink to="/login">商家工作台</RouterLink><RouterLink to="/admin">平台管理</RouterLink></nav></footer>
+        <footer class="home-footer"><span><b>时宜</b> 校园学习协同预约平台</span><nav aria-label="平台入口"><RouterLink to="/admin">平台管理</RouterLink></nav></footer>
       </div>
     </main>
   </div>

@@ -49,11 +49,12 @@ function update(value:StudyGroup) {
 }
 async function refresh() { try { update(await api<StudyGroup>('/reader/groups/'+id)); error.value='' } catch(e) { error.value = message(e) } }
 async function start() { try { const v = await api<Viewer>('/auth/me'); if(v.role!=='READER') { await router.replace(workspaceFor(v.role)); return } await refresh() } catch(e) { if(e instanceof ApiError && e.status===401) await router.replace({path:'/reader/login',query:{next:route.fullPath}}); else error.value=message(e) } }
-async function act(fn:()=>Promise<void>) { if(busy.value)return; busy.value=true;error.value='';notice.value='';try{await fn()}catch(e){error.value=message(e)}finally{busy.value=false} }
+async function act(fn:()=>Promise<void>, onError: (e: unknown) => string = message) { if(busy.value)return; busy.value=true;error.value='';notice.value='';try{await fn()}catch(e){error.value=onError(e)}finally{busy.value=false} }
+function bookingError(e: unknown) { const raw = message(e); return /余位|座位.*(不足|不可用)|(不足|不可用).*座位/.test(raw) ? '余位不足，整组未能预约。请返回重新选择时段或座位组合。' : raw }
 async function approve(publicId:string,accept:boolean) { await act(async()=>{update(await api('/reader/groups/'+id+'/approve','POST',{publicId,accept}));plans.value=[];searched.value=false}) }
 async function findPlans(){await act(async()=>{const result=await api<GroupPlan[]>('/reader/groups/'+id+'/plans');await refresh();plans.value=result;searched.value=true})}
 async function select(p:GroupPlan){await act(async()=>{update(await api('/reader/groups/'+id+'/select','POST',{version:group.value!.version,slug:p.slug,startsAt:p.startsAt,seatIds:p.seatIds}));plans.value=[];searched.value=false})}
-async function confirm(){await act(async()=>{update(await api('/reader/groups/'+id+'/confirm','POST',{version:group.value!.version}));notice.value=group.value!.state==='BOOKED'?'全组座位预约成功，请查看我的安排。':group.value!.state==='DRAFT'?group.value!.notice:'已确认座位方案，等待其他成员。'})}
+async function confirm(){await act(async()=>{update(await api('/reader/groups/'+id+'/confirm','POST',{version:group.value!.version}));notice.value=group.value!.state==='BOOKED'?'全组座位预约成功，请查看我的安排。':group.value!.state==='DRAFT'?group.value!.notice:'已确认座位方案，等待其他成员。'}, bookingError)}
 async function leave(){if(!window.confirm(group.value?.owner?'关闭小组将取消活动约定，确认关闭？':'退出后将重新计算确认进度，其他成员的确认保留。确认退出？'))return;await act(async()=>{await api('/reader/groups/'+id+'/leave','POST');await router.push(backLink.value)})}
 async function copy(){try{await navigator.clipboard.writeText(link.value);notice.value='邀请链接已复制。'}catch{notice.value='请选中下方链接复制。'}}
 async function requestJoin(){await act(async()=>{update(await api('/reader/groups/'+id+'/request','POST'));notice.value='已申请加入，等待发起人审核。'})}
@@ -100,7 +101,7 @@ void start()
       <section class="panel form-stack" aria-labelledby="group-members-title">
         <div class="panel-heading"><h2 id="group-members-title">正式成员 <span class="muted">{{ joined.length }}/{{ group.recruitment?.capacity ?? 6 }}</span></h2><RouterLink v-if="mine?.state==='JOINED'" class="text-button" :to="profileLink">管理我的课表与可用时间</RouterLink></div>
         <p class="muted">{{ group.recruitment?'课表核对可选；课程或其他安排冲突仅提醒，是否参加由本人决定。':'每位成员只管理自己的课表，其他人只能看到准备状态和共同空闲。' }}</p>
-        <article v-for="m in joined" :key="m.publicId" class="member-row"><div><strong>{{ m.nickname }}{{ m.mine?'（我）':'' }}</strong><p class="muted">{{ !m.enabled?'账号暂不可用':m.timetableReady?'时间资料已准备':group.recruitment?'未核对课表（可选）':'尚未确认所选周课表与可用时间' }}</p><small v-if="m.hasReservation && group.state!=='BOOKED'" class="muted">已有座位预约；再次订座前需处理。</small></div><span class="member-state" :class="{'is-confirmed':m.timeConfirmed}">{{ m.timeConfirmed?'已确认时间':'待确认时间' }}</span></article>
+        <article v-for="m in joined" :key="m.publicId" class="member-row"><div><strong>{{ m.nickname }}{{ m.mine?'（我）':'' }}</strong><p class="muted">{{ !m.enabled?'账号暂不可用':m.timetableReady?'时间资料已准备':group.recruitment?'未核对课表（可选）':'尚未确认所选周课表与可用时间' }}</p><small v-if="m.hasReservation && group.state!=='BOOKED'" class="muted">已有座位预约；再次预约前需处理。</small></div><span class="member-state" :class="{'is-confirmed':m.timeConfirmed}">{{ m.timeConfirmed?'已确认时间':'待确认时间' }}</span></article>
         <div v-if="pending.length" id="group-applications" class="group-applications"><h3>待审核申请 <span class="muted">{{ pending.length }}</span></h3><p class="muted">审核通过后才计入正式成员和时间确认进度。</p>
           <article v-for="m in pending" :key="m.publicId" class="member-row"><div><strong>{{ m.nickname }}{{ m.mine?'（我）':'' }}</strong><p class="muted">{{ m.requested?'等待加入审核':'等待申请人确认最新邀请或时间' }}</p></div><div v-if="group.owner && editable" class="actions"><button class="button button-small button-dark" :disabled="busy || !m.requested" @click="approve(m.publicId,true)">同意加入</button><button class="button button-ghost" :disabled="busy" @click="approve(m.publicId,false)">移除申请</button></div></article>
         </div>
@@ -110,7 +111,7 @@ void start()
         <button v-if="group.owner" class="button button-dark" :disabled="busy || group.activity.conflict" @click="findPlans">查找这个时间的座位方案</button><p v-else class="muted">如需座位，由发起人查询并提出方案。</p>
         <p v-if="group.state==='CONFIRMING'" class="notice">座位方案请在 {{ timeOf(group.expiresAt!) }} 前全员确认，最终提交时重新检查余位。</p>
       </section>
-      <section v-if="plans.length || searched" class="form-stack"><h2>可选座位方案</h2><p v-if="!plans.length" class="panel">这个活动时间暂无满足全员需求的座位。可能是场馆开放时间、固定预约时段或余位不匹配；成员已有有效座位预约时也无法再次订座。活动时间仍保留，可以换地点或重新协商时间。</p>
+      <section v-if="plans.length || searched" class="form-stack"><h2>可选座位方案</h2><p v-if="!plans.length" class="panel">这个活动时间暂无满足全员需求的座位。可能是场馆开放时间、固定预约时段或余位不匹配；成员已有有效座位预约时也无法再次预约。活动时间仍保留，可以换地点或重新协商时间。</p>
         <article v-for="(p,i) in plans" :key="i" class="panel form-stack"><h3>{{ p.venueName }}</h3><strong>{{ dayOf(p.startsAt) }} {{ timeRange(p) }}</strong><p>{{ p.seatLabels.join('、') }} · {{ p.placement }}</p><button class="button button-dark" :disabled="busy" @click="select(p)">选择座位方案，请全员确认</button></article>
       </section>
       <section v-if="group.assignments.length" class="panel form-stack"><h2>{{ group.state==='BOOKED'?'已预约座位':'待确认的座位方案' }}</h2>

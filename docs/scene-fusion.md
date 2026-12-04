@@ -27,9 +27,7 @@
 
 ```text
 npm --prefix frontend run build
-node scripts/check-theme-switching.mjs
-node scripts/check-home-navigation.mjs
 node scripts/check-scene-fusion.cjs
 ```
 
-场景检查使用隔离浏览器和只读模拟接口，在 320、390、1024、1440、1920px 下检查六主题的首页与欢迎页，共输出 60 张真实浏览器截图到 `output/scene-fusion/`。验证明暗映射、横向溢出、手机操作顺序、欢迎页上方留白和主操作点击区域；结果保存在 `checks.json`。其他主题与导航回归沿用原有脚本。
+场景检查使用隔离浏览器和只读模拟接口，在 320、390、1024、1440、1920px 下检查六主题的首页与欢迎页，共输出 60 张真实浏览器截图到 `output/scene-fusion/`。验证明暗映射、横向溢出、手机操作顺序、欢迎页上方留白和主操作点击区域；结果保存在 `checks.json`。主流程主题与导航回归由 `scripts/check-campus-focus.mjs` 覆盖。

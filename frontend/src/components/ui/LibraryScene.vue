@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useMobile } from '../../mobile'
 import { currentTheme, themeChoices } from '../../theme'
 
+const mobile = useMobile()
 const scene = computed(() => themeChoices.find(theme => theme.id === currentTheme.value)!.heroTone)
 </script>
 
 <template>
-  <div class="library-scene" aria-hidden="true">
+  <div v-if="!mobile" class="library-scene" aria-hidden="true">
     <img :src="`/images/reading-room-${scene}.webp`" alt="" width="1536" height="1024"
       fetchpriority="high" decoding="async" draggable="false" />
   </div>
