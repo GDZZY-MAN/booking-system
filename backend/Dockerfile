@@ -10,7 +10,12 @@ FROM eclipse-temurin:21-jre-jammy
 RUN set -eux; \
     for sources in /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do \
         if [ -f "$sources" ]; then \
-            sed -Ei 's|https?://(archive|security)[.]ubuntu[.]com/ubuntu|https://mirrors.aliyun.com/ubuntu|g' "$sources"; \
+            sed -i \
+                -e 's#http://archive[.]ubuntu[.]com/ubuntu#https://mirrors.aliyun.com/ubuntu#g' \
+                -e 's#https://archive[.]ubuntu[.]com/ubuntu#https://mirrors.aliyun.com/ubuntu#g' \
+                -e 's#http://security[.]ubuntu[.]com/ubuntu#https://mirrors.aliyun.com/ubuntu#g' \
+                -e 's#https://security[.]ubuntu[.]com/ubuntu#https://mirrors.aliyun.com/ubuntu#g' \
+                "$sources"; \
         fi; \
     done; \
     apt-get -o Acquire::Retries=3 -o Acquire::https::Timeout=30 update \
