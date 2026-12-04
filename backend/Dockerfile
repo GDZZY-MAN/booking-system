@@ -7,8 +7,13 @@ COPY src src
 RUN mvn -s /root/.m2/settings.xml -B -ntp -DskipTests package
 
 FROM eclipse-temurin:21-jre-jammy
-RUN sed -i 's|http://archive.ubuntu.com/ubuntu|https://mirrors.aliyun.com/ubuntu|g; s|http://security.ubuntu.com/ubuntu|https://mirrors.aliyun.com/ubuntu|g' /etc/apt/sources.list.d/ubuntu.sources \
-    && apt-get -o Acquire::Retries=3 -o Acquire::https::Timeout=30 update \
+RUN set -eux; \
+    for sources in /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do \
+        if [ -f "$sources" ]; then \
+            sed -Ei 's|https?://(archive|security)[.]ubuntu[.]com/ubuntu|https://mirrors.aliyun.com/ubuntu|g' "$sources"; \
+        fi; \
+    done; \
+    apt-get -o Acquire::Retries=3 -o Acquire::https::Timeout=30 update \
     && apt-get -o Acquire::Retries=3 -o Acquire::https::Timeout=30 install -y --no-install-recommends curl \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
