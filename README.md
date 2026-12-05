@@ -137,6 +137,17 @@ node scripts/check-campus-focus.mjs http://127.0.0.1:8080
 
 4. 用手机流量检查 `https://<PUBLIC_HOST>/health`、学生登录、场馆链接和组队预约。公网演示使用虚构账号与课表。把网站地址和可访问的 GitHub 仓库地址提交给熊文睿。
 
+### 更新已运行的服务器
+
+推送到 GitHub `main` 后，`.github/workflows/publish-images.yml` 会在 GitHub Actions 云端构建并发布后端、网页和 OCR 镜像，标签使用完整提交 SHA。首次构建后，在仓库的 **Packages** 中将三个 `booking-system-*` 容器包设为 **Public**，服务器才能匿名拉取。等三个构建任务全部成功后，在服务器项目目录运行：
+
+```sh
+git fetch origin main
+sudo bash scripts/deploy-server.sh /home/admin/booking-system <完整提交SHA>
+```
+
+升级脚本先备份数据库并保留旧应用镜像，然后拉取对应 SHA 的预构建镜像、切换服务并检查健康状态。失败时会尝试恢复旧应用镜像；数据库备份不会被自动覆盖。
+
 若用本机加穿透，使用基础 Compose 并在 `.env` 设置 `COOKIE_SECURE=true`。让穿透服务将稳定 HTTPS 地址指向回环地址的 Web 端口，保持电脑在线，验收后再提供地址。Vite 开发服务用于本地开发。
 
 ### 备份与恢复

@@ -6,6 +6,8 @@ project=${1:?Project directory required}
 revision=${2:?Full commit SHA required}
 [[ $EUID == 0 ]] || { echo 'Run this script with sudo.'; exit 1; }
 [[ $revision =~ ^[0-9a-f]{40}$ ]] || { echo 'A full commit SHA is required.'; exit 1; }
+export APP_VERSION="$revision"
+export IMAGE_NAMESPACE="${IMAGE_NAMESPACE:-ghcr.io/gdzzy-man}"
 cd -- "$project"
 project=$(pwd -P)
 repo_owner=$(stat -c %U .git)
@@ -80,20 +82,8 @@ test "$(g rev-parse HEAD)" = "$revision"
 dc config --quiet
 with_ocr=0
 if dc config --services | grep -Fxq ocr; then with_ocr=1; fi
-echo '[3/5] Building images sequentially; current website stays running'
-images=(maven:3.9-eclipse-temurin-21 eclipse-temurin:21-jre-jammy node:22-alpine nginx:alpine)
-(( ! with_ocr )) || images+=(python:3.11-slim)
-for image in "${images[@]}"; do
-    if ! docker image inspect "$image" > /dev/null 2>&1; then
-        timeout 600 docker pull "docker.m.daocloud.io/library/$image"
-        docker tag "docker.m.daocloud.io/library/$image" "$image"
-    fi
-done
-timeout 1800 docker compose -f compose.yml -f compose.https.yml build backend
-timeout 1200 docker compose -f compose.yml -f compose.https.yml build web
-if (( with_ocr )); then
-    timeout 2400 docker compose -f compose.yml -f compose.https.yml build --build-arg PIP_INDEX_URL=https://mirrors.aliyun.com/pypi/simple/ ocr
-fi
+echo '[3/5] Pulling prebuilt images; application containers stay running'
+dc pull backend web ocr
 echo '[4/5] Replacing application containers'
 switched=1
 if (( with_ocr )); then
